@@ -4059,7 +4059,8 @@
         const tx = bd.transaction("registros", modo);
         const pedido = accion(tx.objectStore("registros"));
         tx.oncomplete = () => { ok(pedido.result); bd.close(); };
-        tx.onerror = () => { falla(tx.error); bd.close(); };
+        tx.onerror = () => { falla(tx.error || new Error("el equipo no pudo guardar")); bd.close(); };
+        tx.onabort = () => { falla(tx.error || new Error("el equipo no pudo guardar (¿sin espacio?)")); bd.close(); };
       });
     }
 
@@ -4114,20 +4115,40 @@
       const version = previo ? (+previo.version || 1) + 1 : 1;
       if (previo) { pdf.corrige = previo.folio || ""; pdf.nombreArchivo = String(pdf.nombreArchivo).replace(/\.pdf$/i, "") + `_v${version}.pdf`; }
       await sellarPDF(pdf, tipo, fecha);
+      const registro = { ...extra, tipo, fecha, detalle, asunto: pdf.asunto, nombreArchivo: pdf.nombreArchivo,
+                         creado: Date.now(), pdf: pdf.bytes, folio: pdf.folio || "", hash: pdf.hash || "", version,
+                         ...(previo ? { reemplaza: previo.folio || "" } : {}) };
+      let id;
       try {
-        const registro = { ...extra, tipo, fecha, detalle, asunto: pdf.asunto, nombreArchivo: pdf.nombreArchivo,
-                           creado: Date.now(), pdf: pdf.bytes, folio: pdf.folio || "", hash: pdf.hash || "", version,
-                           ...(previo ? { reemplaza: previo.folio || "" } : {}) };
-        const id = await operacionBD("readwrite", s => s.put(registro));
-        if (previo) await operacionBD("readwrite", s => s.put({ ...previo, reemplazadoPor: pdf.folio || "", reemplazadoEn: Date.now() }));
-        try { docsIndiceAgregar(pdf, tipo, fecha, previo ? previo.folio : ""); } catch (e) { console.warn("No se pudo anotar en el índice de documentos", e); }
-        bitacora(previo ? "Corregido" : "Generado", { folio: pdf.folio, doc: pdf.asunto, reemplaza: previo ? previo.folio : "" });
-        subirPendientesDrive();   // a Google Drive, si está conectado (si no, queda en cola)
-        return id;
+        // En una sola transacción: el documento nuevo y la marca del que reemplaza quedan juntos, o no queda nada
+        id = await operacionBD("readwrite", s => { const p = s.put(registro); if (previo) s.put({ ...previo, reemplazadoPor: pdf.folio || "", reemplazadoEn: Date.now() }); return p; });
       } catch (e) {
         console.warn("No se pudo guardar en el historial", e);
-        return idAnterior;
+        throw avisoNoGuardado(pdf, e);
       }
+      try { docsIndiceAgregar(pdf, tipo, fecha, previo ? previo.folio : ""); } catch (e) { console.warn("No se pudo anotar en el índice de documentos", e); }
+      bitacora(previo ? "Corregido" : "Generado", { folio: pdf.folio, doc: pdf.asunto, reemplaza: previo ? previo.folio : "" });
+      subirPendientesDrive();   // a Google Drive, si está conectado (si no, queda en cola)
+      return id;
+    }
+    // El PDF ya está armado (y firmado) pero el equipo no lo pudo guardar: se dice claro y se puede salvar. Devuelve el error que corta el flujo.
+    function avisoNoGuardado(pdf, causa) {
+      document.getElementById("avisoNoGuardado")?.remove();
+      let salvado = false;
+      const f = document.createElement("div");
+      f.id = "avisoNoGuardado"; f.className = "hoja-rapida"; f.style.display = "flex"; f.style.zIndex = "90"; f.setAttribute("role", "alertdialog"); f.setAttribute("aria-modal", "true");
+      f.innerHTML = `<div class="hoja-panel"><h2 style="margin:0 0 8px;font-size:19px;color:#b8102a">⛔ NO quedó guardado en este equipo</h2>
+        <p style="margin:0 0 8px"><b>${html(pdf.asunto || pdf.nombreArchivo)}</b> no está en el Historial, no se subirá a Drive y se pierde si cierras la app.</p>
+        <p class="ayuda">Guárdalo o compártelo ahora. Después libera espacio en el equipo y vuelve a generarlo. (${html((causa && causa.message) || "error del equipo")})</p>
+        <button type="button" class="btn btn-principal" id="ngGuardar">💾 Guardar el PDF</button>
+        <button type="button" class="btn btn-secundario" id="ngCompartir">📤 Compartir</button>
+        <button type="button" class="btn btn-quitar" id="ngCerrar">Cerrar</button><p class="mensaje" id="ngMsj"></p></div>`;
+      document.body.appendChild(f);
+      const q = id => f.querySelector("#" + id);
+      q("ngGuardar").onclick = () => { descargarArchivo(pdf.bytes, pdf.nombreArchivo, "application/pdf"); salvado = true; q("ngMsj").textContent = "Se guardó en Descargas. Revisa que esté ahí."; };
+      q("ngCompartir").onclick = async () => { if (await compartirPDFEPP(pdf.bytes, pdf.nombreArchivo, pdf.asunto, q("ngMsj"))) salvado = true; };
+      q("ngCerrar").onclick = () => { if (salvado || confirm("¿Cerrar sin guardar el PDF? Ese documento se perderá.")) f.remove(); };
+      return new Error("El documento NO quedó guardado en este equipo. Guárdalo o compártelo desde el aviso, y vuelve a generarlo.");
     }
 
     const html = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -5738,7 +5759,8 @@
         const tx = bd.transaction("entregas", modo);
         const pedido = accion(tx.objectStore("entregas"));
         tx.oncomplete = () => { ok(pedido.result); bd.close(); };
-        tx.onerror = () => { falla(tx.error); bd.close(); };
+        tx.onerror = () => { falla(tx.error || new Error("el equipo no pudo guardar")); bd.close(); };
+        tx.onabort = () => { falla(tx.error || new Error("el equipo no pudo guardar (¿sin espacio?)")); bd.close(); };
       });
     }
     const guardarEntregaEPP = e => bdEPP("readwrite", s => s.put(e));
@@ -6498,8 +6520,10 @@
         const bytes = await crearPDF_Informe(infMesActual);
         pdfInforme = { bytes, nombreArchivo: `Informe_Mensual_N${m.numero}_${nombreMes(infMesActual).replace(" ", "_")}.pdf`, asunto: `Informe mensual N°${m.numero} – ${nombreMes(infMesActual)}` };
         await sellarPDF(pdfInforme, "informe", infMesActual + "-28");
+        try {
+          await operacionBD("readwrite", s => s.put({ tipo: "informe", fecha: infMesActual + "-28", asunto: pdfInforme.asunto, detalle: `Informe mensual de gestión preventiva · ${nombreMes(infMesActual)}`, nombreArchivo: pdfInforme.nombreArchivo, creado: Date.now(), pdf: pdfInforme.bytes, folio: pdfInforme.folio || "", hash: pdfInforme.hash || "" }));
+        } catch (e) { const roto = pdfInforme; pdfInforme = null; throw avisoNoGuardado(roto, e); }
         bitacora("Generado", { folio: pdfInforme.folio, doc: pdfInforme.asunto });
-        await operacionBD("readwrite", s => s.put({ tipo: "informe", fecha: infMesActual + "-28", asunto: pdfInforme.asunto, detalle: `Informe mensual de gestión preventiva · ${nombreMes(infMesActual)}`, nombreArchivo: pdfInforme.nombreArchivo, creado: Date.now(), pdf: pdfInforme.bytes, folio: pdfInforme.folio || "", hash: pdfInforme.hash || "" })).catch(() => {});
         error.textContent = "";
         document.getElementById("infoPDFInforme").textContent = `${pdfInforme.nombreArchivo} · ${(pdfInforme.bytes.length / 1048576).toFixed(1)} MB${pdfInforme.folio ? " · Folio " + pdfInforme.folio : ""}`;
         document.getElementById("mensajeInforme").textContent = "";
