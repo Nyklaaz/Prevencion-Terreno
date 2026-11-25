@@ -5492,7 +5492,9 @@
     // ["Prevención en Terreno", "2026-11", "Charlas"] → id de la última carpeta (crea las que falten)
     // De a una: al abrir la app varias tareas piden carpetas a la vez y sin esto podían crearlas repetidas
     let colaCarpeta = Promise.resolve();
-    function driveCarpeta(ruta) { const p = colaCarpeta.then(() => driveCarpetaUna(ruta)); colaCarpeta = p.catch(() => {}); return p; }
+    // con tope: si Drive no responde (señal mala) se suelta el turno y queda para reintentar, sin dejar trabado todo lo demás
+    const conTope = (promesa, ms) => { let reloj; return Promise.race([promesa, new Promise((_, falla) => { reloj = setTimeout(() => falla(new Error("Google Drive no responde")), ms); })]).finally(() => clearTimeout(reloj)); };
+    function driveCarpeta(ruta) { const p = colaCarpeta.then(() => conTope(driveCarpetaUna(ruta), 20000)); colaCarpeta = p.catch(() => {}); return p; }
     async function driveCarpetaUna(ruta) {
       const cache = leerGuardado("pt_drive_carpetas", {});
       let padre = "root", clave = "";
