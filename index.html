@@ -11471,9 +11471,16 @@
     const borrarBD = nombre => new Promise(ok => { try { const r = indexedDB.deleteDatabase(nombre); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch { ok(); } });
     // Qué se quitaría en los OTROS equipos si se marca "quitar de los demás" (por tipo)
     const ETIQ_CERO = { trabajadores: "trabajador(es)", cuadrillas: "cuadrilla(s)", vencimientos: "vencimiento(s)", hallazgos: "hallazgo(s)", casi: "casi accidente(s)", plazos: "plazo(s) de accidentes", avance: "✔ del programa" };
+    // Lo que Empezar de cero CONSERVA en este equipo (cuadrillas, programa, ficha de emergencia y, si se marca, el listado) nunca recibe baja:
+    // el dato que queda aquí la anularía al volver a sincronizar y la pantalla prometería algo que no pasa.
+    function idsParaBajaCero(n, d) {
+      if (n === "docs" || n === "programa" || n === "cuadrillas" || (n === "trabajadores" && document.getElementById("ceroListado").checked)) return [];
+      const ids = [...d.leer().keys()];
+      return n === "vencimientos" ? ids.filter(id => id !== "vEmergencia") : ids;
+    }
     function resumenOtrosCero() {
-      const cons = document.getElementById("ceroListado").checked, partes = [];
-      for (const [n, d] of Object.entries(LS)) { if (n === "docs" || n === "programa" || (n === "trabajadores" && cons)) continue; const c = d.leer().size; if (c) partes.push(`${c} ${ETIQ_CERO[n] || n}`); }
+      const partes = [];
+      for (const [n, d] of Object.entries(LS)) { const c = idsParaBajaCero(n, d).length; if (c) partes.push(`${c} ${ETIQ_CERO[n] || n}`); }
       return partes;
     }
     function pintarCeroOtros() {
@@ -11481,7 +11488,7 @@
       caja.style.display = marcada ? "block" : "none";
       if (!marcada) return;
       const p = resumenOtrosCero();
-      document.getElementById("ceroOtrosResumen").textContent = p.length ? `⚠️ Se quitarán también en la tablet y el teléfono: ${p.join(" · ")}. Los PDF no se tocan.` : "No hay nada sincronizado que quitar en los demás equipos.";
+      document.getElementById("ceroOtrosResumen").textContent = p.length ? `⚠️ Se quitarán también en la tablet y el teléfono: ${p.join(" · ")}. No se tocan: los PDF, las cuadrillas, el programa anual ni la ficha de emergencia.` : "No hay nada sincronizado que quitar en los demás equipos.";
     }
     async function empezarDeCero() {
       const msj = document.getElementById("msjCero");
@@ -11491,7 +11498,7 @@
       if (!confirm("¿Borrar TODOS los registros de este equipo? Esto no se puede deshacer (la configuración se mantiene).")) return;
       msj.textContent = "Borrando…";
       if (document.getElementById("ceroOtros")?.checked) {   // a propósito: bajas que viajan a los demás equipos (solo de lo que sincroniza; los PDF y el índice de documentos no se tocan)
-        for (const [n, d] of Object.entries(LS)) { if (n === "docs" || n === "programa" || (n === "trabajadores" && document.getElementById("ceroListado").checked)) continue; const ids = [...d.leer().keys()]; if (ids.length) lsBaja(n, ids); }
+        for (const [n, d] of Object.entries(LS)) { const ids = idsParaBajaCero(n, d); if (ids.length) lsBaja(n, ids); }
         lsOcupado = true;   // hasta la recarga no se sincroniza (los datos siguen en memoria y anularían la baja); al abrir de nuevo se suben las bajas pendientes
       }
       const conservar = new Set([...CONSERVAR_SIEMPRE, ...(document.getElementById("ceroListado").checked ? CONSERVAR_LISTADO : [])]);
