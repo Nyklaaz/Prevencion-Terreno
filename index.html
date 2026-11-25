@@ -5478,12 +5478,27 @@
       if (!r.ok) throw Object.assign(new Error(`Google Drive respondió ${r.status}`), { estado: r.status });
       return r;
     }
+    // La carpeta guardada puede estar en la papelera (o borrada): se comprueba una vez por apertura (y de nuevo pasados 30 min, porque la app instalada puede quedar abierta días).
+    // Si no se puede saber (sin señal, error de Drive) se usa la guardada. Se mira cada nivel de la ruta, así no se depende de que Drive marque a los hijos.
+    const carpetasVistas = new Map(), CARPETA_VIGENCIA = 30 * 60 * 1000;
+    async function carpetaVigente(id) {
+      if (Date.now() - (carpetasVistas.get(id) || 0) < CARPETA_VIGENCIA) return true;
+      try {
+        const j = await (await driveFetch(`${DRIVE_API}/drive/v3/files/${encodeURIComponent(id)}?fields=id,trashed`)).json();
+        if (j.trashed) return false;
+        carpetasVistas.set(id, Date.now()); return true;
+      } catch (e) { if (e.estado === 404) return false; if (e.sinPermiso) throw e; return true; }
+    }
     // ["Prevención en Terreno", "2026-11", "Charlas"] → id de la última carpeta (crea las que falten)
-    async function driveCarpeta(ruta) {
+    // De a una: al abrir la app varias tareas piden carpetas a la vez y sin esto podían crearlas repetidas
+    let colaCarpeta = Promise.resolve();
+    function driveCarpeta(ruta) { const p = colaCarpeta.then(() => driveCarpetaUna(ruta)); colaCarpeta = p.catch(() => {}); return p; }
+    async function driveCarpetaUna(ruta) {
       const cache = leerGuardado("pt_drive_carpetas", {});
       let padre = "root", clave = "";
       for (const nombre of ruta) {
         clave += "/" + nombre;
+        if (cache[clave] && !(await carpetaVigente(cache[clave]))) for (const k of Object.keys(cache)) if (k === clave || k.startsWith(clave + "/")) delete cache[k];   // en la papelera o borrada: esa y las de adentro se buscan o crean de nuevo
         if (cache[clave]) { padre = cache[clave]; continue; }
         const q = `name='${nombre.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and '${padre}' in parents and trashed=false`;
         const lista = await (await driveFetch(`${DRIVE_API}/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)&spaces=drive`)).json();
@@ -5491,7 +5506,7 @@
         if (!id) id = (await (await driveFetch(`${DRIVE_API}/drive/v3/files?fields=id`, { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: nombre, mimeType: "application/vnd.google-apps.folder", parents: [padre] }) })).json()).id;
         if (!id) throw new Error("Google Drive no creó la carpeta");
-        cache[clave] = padre = id;
+        cache[clave] = padre = id; carpetasVistas.set(id, Date.now());
       }
       guardar("pt_drive_carpetas", cache);
       return padre;
@@ -5504,7 +5519,8 @@
       if (reemplazar) {   // el mismo documento generado de nuevo: se reemplaza el archivo en Drive en vez de duplicarlo
         try {
           const b = armar({ name: nombre });
-          return (await (await driveFetch(`${DRIVE_API}/upload/drive/v3/files/${encodeURIComponent(reemplazar)}?uploadType=multipart&fields=id`, { method: "PATCH", headers: { "Content-Type": b.tipo }, body: b.cuerpo })).json()).id;
+          const hecho = await (await driveFetch(`${DRIVE_API}/upload/drive/v3/files/${encodeURIComponent(reemplazar)}?uploadType=multipart&fields=id,trashed`, { method: "PATCH", headers: { "Content-Type": b.tipo }, body: b.cuerpo })).json();
+          if (!hecho.trashed) return hecho.id;   // si el archivo anterior está en la papelera, sigue abajo y se crea uno nuevo
         } catch (e) { if (e.sinPermiso) throw e; }   // si ya no existe en Drive, se crea uno nuevo
       }
       for (let intento = 0; intento < 2; intento++) {
