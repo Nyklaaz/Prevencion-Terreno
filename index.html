@@ -5765,6 +5765,21 @@
     }
     // Cambios hechos por la persona (no por la página) en Empresa y formatos
     ["input", "change"].forEach(tipo => document.addEventListener(tipo, e => { if (e.isTrusted && e.target.closest?.("#empresa")) empresaTocada = true; }, true));
+    // Lo que la persona llenó y sigue ahí en cualquier pantalla, aunque ahora esté en otra: una recarga lo borraría.
+    // (No cuentan Empresa, Ajustes, Historial ni Calendario: ahí son ajustes y filtros.)
+    const camposDePersona = new Set();
+    ["input", "change", "pointerdown"].forEach(tipo => document.addEventListener(tipo, e => {
+      const c = e.target;
+      if (!e.isTrusted || !c.matches?.(tipo === "pointerdown" ? "canvas" : "input, textarea, select") || ["search", "file", "button", "submit", "hidden"].includes(c.type)) return;
+      if (!c.closest("#empresa, #ajustes, #historial, #calendario")) camposDePersona.add(c);
+    }, true));
+    function quedaAlgoEscrito() {
+      return [...camposDePersona].some(c => {
+        if (!c.isConnected) return false;
+        if (c.tagName === "CANVAS") { try { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; } catch {} return false; }
+        return c.type === "checkbox" || c.type === "radio" ? c.checked : !!String(c.value || "").trim();
+      });
+    }
     // Un campo con texto, una firma dibujada o la hoja rápida abierta: la redirección lo borraría
     function hayDatosSinGuardar() {
       const hoja = document.getElementById("halRapido"); if (hoja && hoja.style.display !== "none") return true;
@@ -11094,7 +11109,7 @@
             if (d.acc === "acordar") { m.h = hL; m.hl = hL; m.v = R.ver; m.ver = Math.max(m.ver, R.ver); }
             else if (d.acc === "empujar") { const ver = Math.max(m.ver, (R ? R.ver : 0) + 1); subir[b] = { ver, mod: m.mod || Date.now(), datos: aObjetoCfg(claves, datosL), h: hL }; }
             else if (d.acc === "adoptar") {
-              if (hayDatosSinGuardar() || (+sessionStorage.getItem("pt_cfg_recargas") || 0) >= 3) { aplazados++; continue; }   // no se recarga con algo a medio llenar
+              if (hayDatosSinGuardar() || quedaAlgoEscrito() || (+sessionStorage.getItem("pt_cfg_recargas") || 0) >= 3) { aplazados++; continue; }   // no se recarga con algo a medio llenar
               pendientes.push({ arch, b, claves, datosL, hL, vacioL, R, hR, conflicto: d.conflicto });   // se aplica al final, justo antes de recargar
             }
           }
@@ -11111,7 +11126,7 @@
           }
         }
         // Mientras Drive respondía la persona pudo empezar a escribir: se mira de nuevo AQUÍ. Desde este punto hasta recargar no hay esperas.
-        if (pendientes.length && hayDatosSinGuardar()) aplazados += pendientes.splice(0).length;
+        if (pendientes.length && (hayDatosSinGuardar() || quedaAlgoEscrito())) aplazados += pendientes.splice(0).length;
         for (const p of pendientes) {
           const m = meta[p.b];
           if (huellaBloqueCfg(leerBloqueCfg(p.claves)) !== p.hL) { delete verAlAplicar[p.arch]; continue; }   // se cambió aquí mientras tanto: se resuelve en la próxima vuelta
@@ -11124,7 +11139,7 @@
         if (pendientes.length) for (const [arch, mt] of Object.entries(verAlAplicar)) meta._visto[arch] = mt;
         guardar("pt_cfg_meta", meta);
         cfgAplazado = aplazados > 0;
-        if (aplazados) extraCfg = (+sessionStorage.getItem("pt_cfg_recargas") || 0) >= 3 ? "Hay cambios de otro equipo esperando: se aplican al volver a abrir la app" : TXT_ESPERA;
+        if (aplazados) extraCfg = quedaAlgoEscrito() || (+sessionStorage.getItem("pt_cfg_recargas") || 0) >= 3 ? "Hay cambios de otro equipo esperando: se aplican al volver a abrir la app" : TXT_ESPERA;
         else { ultimaSyncCfg = ultimaMemCfg = Date.now(); guardar("pt_cfg_sync", ultimaSyncCfg); }
         if (adoptados.length) {
           sessionStorage.setItem("pt_cfg_recargas", String((+sessionStorage.getItem("pt_cfg_recargas") || 0) + 1));
