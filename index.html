@@ -2858,8 +2858,10 @@
     let _tabForzada = null;   // Consentimientos abre Empresa pero sigue bajo la pestaña Personas
     const marcarTab = id => { const t = TABS.includes(id) ? id : (id === "empresa" && _tabForzada) || TAB_DE[id] || "menu"; document.querySelectorAll("#barraInf button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === t ? "page" : "false")); };
     function volverAtras() { const id = document.querySelector(".pantalla.activa")?.id, forz = id === "empresa" ? _tabForzada : null; mostrar(forz || PADRE_DE[id] || "menu"); }
+    var empresaTocada = false, lsAplazado = false, cfgAplazado = false;
     function mostrar(id) {
       _tabForzada = null;
+      if (!document.getElementById(id).classList.contains("activa")) empresaTocada = false;   // visita nueva
       document.querySelectorAll(".pantalla").forEach(p => p.classList.remove("activa"));
       document.getElementById(id).classList.add("activa");
       document.getElementById("btnVolver").style.visibility = TABS.includes(id) ? "hidden" : "visible";
@@ -2891,6 +2893,7 @@
       document.getElementById("titulo").textContent = titulos[id];
       document.querySelectorAll(`#${id} textarea`).forEach(autoAltura);   // ajusta el alto de los textos precargados
       window.scrollTo(0, 0);
+      if (TABS.includes(id) && typeof reintentarAplazados === "function") reintentarAplazados();
     }
 
     /* =====================================================================
@@ -5757,11 +5760,15 @@
       const ahora = Date.now();
       return ahora - (+leerGuardado("pt_drive_intento", 0) || 0) > ESPERA_RENOVAR && ahora - (+leerGuardado("pt_drive_fallo", 0) || 0) > ESPERA_TRAS_FALLO;
     }
+    // Cambios hechos por la persona (no por la página) en Empresa y formatos
+    ["input", "change"].forEach(tipo => document.addEventListener(tipo, e => { if (e.isTrusted && e.target.closest?.("#empresa")) empresaTocada = true; }, true));
     // Un campo con texto, una firma dibujada o la hoja rápida abierta: la redirección lo borraría
     function hayDatosSinGuardar() {
       const hoja = document.getElementById("halRapido"); if (hoja && hoja.style.display !== "none") return true;
       const pant = document.querySelector(".pantalla.activa"); if (!pant) return false;
-      for (const c of pant.querySelectorAll("input, textarea")) if (!["checkbox", "radio", "button", "submit", "file", "hidden", "search"].includes(c.type) && String(c.value || "").trim()) return true;
+      // En Empresa y formatos los campos vienen llenos con la configuración: ahí solo cuenta lo que la persona cambió en esta visita (y las firmas, abajo)
+      if (pant.id === "empresa" && empresaTocada) return true;
+      for (const c of pant.id === "empresa" ? [] : pant.querySelectorAll("input, textarea")) if (!["checkbox", "radio", "button", "submit", "file", "hidden", "search"].includes(c.type) && String(c.value || "").trim()) return true;
       for (const c of pant.querySelectorAll("canvas")) { try { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; } catch {} }
       return false;
     }
@@ -10971,6 +10978,7 @@
         - Un bloque que quedó vacío a propósito (ej. "Volver a los formatos incluidos") no se repone solo ni se sube vacío.
        No viajan: token/estado de Drive, tema, registros, contraseña de respaldo, listado de personal, cuadrillas, programa anual, IRL ni matriz (ver reporte).
        ===================================================================== */
+    var TXT_ESPERA = "Hay cambios de otro equipo esperando: se aplican cuando salgas de lo que estás llenando";
     const CFG_ARCHIVOS = {
       "config-equipo.json": { contrato: ["pt_inf_contrato"], responsables: ["pt_responsables"], emergencia: ["pt_emergencia"], obra: ["pt_obra_geo", "pt_uv_medidas", "pt_rutas"] },
       "config-paquete.json": { paquete: ["pt_paquete"] }
@@ -11045,7 +11053,7 @@
     }
     function textoSyncCfg(t) {
       const el = document.getElementById("cfgSyncTxt"); if (!el) return;
-      el.textContent = t || (sincronizandoCfg ? "☁️ Sincronizando la configuración…" : !driveConfigurado() ? "Con Google Drive conectado, la configuración se comparte entre tus equipos." : ultimaSyncCfg ? `☁️ Configuración al día ${hace(Date.now() - ultimaSyncCfg)}${extraCfg ? " · " + extraCfg : ""}` : "☁️ Configuración aún sin sincronizar");
+      el.textContent = t || (sincronizandoCfg ? "☁️ Sincronizando la configuración…" : !driveConfigurado() ? "Con Google Drive conectado, la configuración se comparte entre tus equipos." : /^Hay cambios/.test(extraCfg) ? "☁️ " + extraCfg : ultimaSyncCfg ? `☁️ Configuración al día ${hace(Date.now() - ultimaSyncCfg)}${extraCfg ? " · " + extraCfg : ""}` : "☁️ Configuración aún sin sincronizar");
     }
     function programarSyncCfg() { clearTimeout(temporizadorCfg); temporizadorCfg = setTimeout(() => sincronizarCfg(true), 4000); }
     async function sincronizarCfg(silencioso = true, respetarEspera = false) {
@@ -11093,12 +11101,14 @@
           } else if (rem.mt && !rem.danado && aplazados === aplazadosAntes) meta._visto[arch] = rem.mt;
         }
         guardar("pt_cfg_meta", meta);
-        ultimaSyncCfg = ultimaMemCfg = Date.now(); guardar("pt_cfg_sync", ultimaSyncCfg);
-        if (aplazados) extraCfg = "hay cambios de otro equipo; se aplican cuando no estés llenando algo";
+        cfgAplazado = aplazados > 0;
+        if (aplazados) extraCfg = (+sessionStorage.getItem("pt_cfg_recargas") || 0) >= 3 ? "Hay cambios de otro equipo esperando: se aplican al volver a abrir la app" : TXT_ESPERA;
+        else { ultimaSyncCfg = ultimaMemCfg = Date.now(); guardar("pt_cfg_sync", ultimaSyncCfg); }
         if (adoptados.length) {
           sessionStorage.setItem("pt_cfg_recargas", String((+sessionStorage.getItem("pt_cfg_recargas") || 0) + 1));
           sessionStorage.setItem("pt_cfg_aviso", conflicto ? "Configuración actualizada desde otro equipo (se usó la más reciente)" : "Configuración actualizada desde otro equipo");
           bitacora("Configuración actualizada desde Drive", { det: adoptados.join(", ") });
+          if (document.querySelector(".pantalla.activa")?.id === "empresa") sessionStorage.setItem("pt_abrirEmpresa", "1");   // vuelve a la pantalla donde estaba
           setTimeout(() => location.reload(), 300);
           return;
         }
@@ -11156,6 +11166,8 @@
     let lsOcupado = false, lsAplicando = false, lsUltima = +leerGuardado("pt_ls_sync", 0) || 0, lsUltimaMem = 0, lsExtra = "", lsTemp = null, lsReintentos = 0;
     let lsMetaObj = null;   // un solo objeto en memoria: así una sincronización en curso no pisa con datos viejos lo que otra parte (ej. una baja) anotó
     const lsMeta = () => lsMetaObj || (lsMetaObj = leerGuardado("pt_ls_meta", {}));
+    // Una sola vez: la versión anterior podía dar por leídos cambios que no aplicó. Se vuelve a leer todo lo de Drive.
+    if (!leerGuardado("pt_ls_releer", 0)) { const meta = lsMeta(); for (const m of Object.values(meta)) if (m && typeof m === "object") m.visto = ""; guardar("pt_ls_meta", meta); guardar("pt_ls_releer", 1); }
     const huellaLs = it => hashCfg(JSON.stringify(it));
     const lsClamp = x => Math.min(Math.max(0, Math.floor(+x || 0)), Date.now() + 864e5);
     function lsDetectar(nombre, meta) {
@@ -11206,7 +11218,7 @@
       for (const id of new Set([...local.keys(), ...Object.keys(rem.items)])) {
         const L = local.get(id), x = m.it[id], R = rem.items[id], t = bajas[id] || 0;
         const modL = x && L ? x.mod : 0, modR = R ? R.mod : 0;
-        if (t && t >= modL && t >= modR) { if (L) quitar.add(id); delete m.it[id]; continue; }   // baja vigente
+        if (t && t >= modL && t >= modR) { if (L) quitar.add(id); else delete m.it[id]; continue; }   // baja vigente (si todavía está aquí, su anotación se borra recién al quitarlo)
         if (t) delete bajas[id];                                                                    // se volvió a crear después de la baja
         if (L && !R) { subir.set(id, { ver: x.ver, mod: x.mod, d: L }); continue; }
         if (!L && R) { adoptar.set(id, R); continue; }
@@ -11223,6 +11235,7 @@
         try { dom.aplicar(new Map([...adoptar].map(([id, R]) => [id, R.d])), quitar); } finally { lsAplicando = false; }
         const l2 = dom.leer();
         for (const [id, R] of adoptar) { const h = l2.has(id) ? huellaLs(l2.get(id)) : huellaLs(R.d); m.it[id] = { h, ha: h, va: R.ver, ver: R.ver, mod: R.mod }; }
+        for (const id of quitar) delete m.it[id];
         res.adoptados = adoptar.size; res.quitados = quitar.size;
       }
       if (rem.extra && dom.extraAplicar) { try { dom.extraAplicar(rem.extra); } catch {} }
@@ -11239,13 +11252,13 @@
         await subirArchivoDrive(dom.archivo, bytes, "application/json", [DRIVE_RAIZ], rem.id);
         for (const [id, v] of subir) { const x = m.it[id]; if (x) { x.ha = x.h; x.va = v.ver; x.ver = v.ver; } }
         m.bajas = bajas; m.bp = false; m.visto = ""; res.subidos = subir.size;
-      } else if (rem.mt && !rem.danado) m.visto = rem.mt;
+      } else if (rem.mt && !rem.danado) m.visto = res.aplazado ? "" : rem.mt;   // con algo aplazado, la próxima vez se vuelve a leer
       guardar("pt_ls_meta", meta);
       return res;
     }
     function textoLs(t) {
       const el = document.getElementById("lsSyncTxt"); if (!el) return;
-      el.textContent = t || (lsOcupado ? "☁️ Sincronizando personas y listas…" : !driveConfigurado() ? "Con Google Drive conectado, las personas y listas se comparten entre tus equipos." : lsUltima ? `☁️ Personas y listas al día ${hace(Date.now() - lsUltima)}${lsExtra ? " · " + lsExtra : ""}` : "☁️ Personas y listas aún sin sincronizar");
+      el.textContent = t || (lsOcupado ? "☁️ Sincronizando personas y listas…" : !driveConfigurado() ? "Con Google Drive conectado, las personas y listas se comparten entre tus equipos." : lsExtra === TXT_ESPERA ? "☁️ " + TXT_ESPERA : lsUltima ? `☁️ Personas y listas al día ${hace(Date.now() - lsUltima)}${lsExtra ? " · " + lsExtra : ""}` : "☁️ Personas y listas aún sin sincronizar");
     }
     function lsHayPendiente() { const meta = lsMeta(); return Object.entries(LS).some(([n, d]) => { const m = meta[n]; return !m || m.bp || [...d.leer()].some(([id, it]) => !m.it[id] || m.it[id].h !== huellaLs(it) || m.it[id].h !== m.it[id].ha); }); }
     async function lsSincronizarTodo(silencioso = true, respetarEspera = false) {
@@ -11258,9 +11271,10 @@
       try {
         for (const n of Object.keys(LS)) { const r = await lsSincronizar(n); nuevos += r.adoptados; quitados += r.quitados; aplazado = aplazado || r.aplazado; }
         const bl = await blobsSincronizar(); nuevos += bl.recibidos; aplazado = aplazado || bl.aplazado;   // matriz e IRL propias
-        lsUltima = lsUltimaMem = Date.now(); guardar("pt_ls_sync", lsUltima);
-        if (aplazado) { lsExtra = "hay cambios de otro equipo; se aplican cuando no estés llenando algo"; setTimeout(() => lsSincronizarTodo(true), 60000); }
-        else if (nuevos || quitados) lsExtra = `${nuevos} registro(s) recibidos de otro equipo${quitados ? `, ${quitados} quitado(s)` : ""}`;
+        lsAplazado = aplazado;
+        if (aplazado) { lsExtra = TXT_ESPERA; setTimeout(() => lsSincronizarTodo(true), 60000); }   // no está "al día": no se anota la hora
+        else { lsUltima = lsUltimaMem = Date.now(); guardar("pt_ls_sync", lsUltima); }
+        if (!aplazado && (nuevos || quitados)) lsExtra = `${nuevos} registro(s) recibidos de otro equipo${quitados ? `, ${quitados} quitado(s)` : ""}`;
       } catch (e) { lsExtra = e.sinPermiso ? "Google Drive necesita reconectarse" : silencioso ? "sin conexión con Drive" : "no se pudo sincronizar (" + e.message + ")"; }
       finally {
         lsOcupado = false; textoLs();
@@ -11268,6 +11282,14 @@
       }
     }
     const sincronizarListas = silencioso => lsSincronizarTodo(silencioso);
+    function reintentarAplazados() {
+      if (!lsAplazado && !cfgAplazado) return;
+      setTimeout(async () => {
+        if (hayDatosSinGuardar()) return;
+        if (lsAplazado) await lsSincronizarTodo(true);   // primero las listas: la configuración recarga la app
+        if (cfgAplazado && document.querySelector(".pantalla.activa")?.id === "menu" && !hayDatosSinGuardar()) await sincronizarCfg(true);
+      }, 700);
+    }
 
     // ----- Dominio: trabajadores (listado, cargos, departamentos, fichas…) por RUT -----
     const fechaLs = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x ?? "")) ? String(x) : "";
