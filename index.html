@@ -4079,12 +4079,9 @@
     }
     // Documentos que se firman en el momento, delante de quien registra (el informe reutiliza firmas: no va)
     const FIRMA_PRESENCIAL = ["charla", "irl", "check", "epp", "consentimiento", "documento", "accidente", "relevo"];
-    let versionAppCache = "";
-    async function versionApp() {
-      if (versionAppCache) return versionAppCache;
-      try { const k = (await caches.keys()).filter(c => c.startsWith("prevencion:" + new URL("./", location.href).href)).sort().pop(); versionAppCache = k ? k.split(":").pop() : ""; } catch {}
-      return versionAppCache;
-    }
+    // La versión es la de ESTA página (no la de las copias guardadas, que pueden convivir). Cambiarla junto con VERSION en sw.js.
+    const VERSION_APP = "2026-11-26c";
+    const versionApp = async () => VERSION_APP;
     // Estampa el folio al pie de cada página y cambia pdf.bytes por la versión sellada.
     // Si no puede poner folio y huella, avisa y LANZA error: nunca se guarda un documento sin ellos.
     async function sellarPDF(pdf, tipo, fecha) {
@@ -5527,9 +5524,7 @@
     async function pintarVersion() {
       const caja = document.getElementById("versionApp");
       if (!caja) return;
-      let version = "";
-      try { const k = (await caches.keys()).filter(c => c.startsWith("prevencion:" + new URL("./", location.href).href)).sort().pop(); version = k ? k.split(":").pop() : ""; } catch {}
-      caja.textContent = version ? `Versión ${version} · ${navigator.onLine ? "con internet: se actualiza sola al abrir" : "sin internet: se actualizará cuando haya señal"}` : "Versión: se mostrará después de abrir la app una vez con internet.";
+      caja.textContent = `Versión ${VERSION_APP} · ${navigator.onLine ? "con internet: se actualiza sola al abrir" : "sin internet: se actualizará cuando haya señal"}`;
     }
     function desconectarDrive() {
       const t = driveToken(); sessionStorage.removeItem("pt_drive_token"); sessionStorage.removeItem("pt_drive_requiere");
