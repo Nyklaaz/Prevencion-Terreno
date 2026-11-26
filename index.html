@@ -4085,7 +4085,8 @@
       try { const k = (await caches.keys()).filter(c => c.startsWith("prevencion:" + new URL("./", location.href).href)).sort().pop(); versionAppCache = k ? k.split(":").pop() : ""; } catch {}
       return versionAppCache;
     }
-    // Estampa el folio al pie de cada página. Cambia pdf.bytes por la versión sellada.
+    // Estampa el folio al pie de cada página y cambia pdf.bytes por la versión sellada.
+    // Si no puede poner folio y huella, avisa y LANZA error: nunca se guarda un documento sin ellos.
     async function sellarPDF(pdf, tipo, fecha) {
       try {
         const { PDFDocument, StandardFonts, rgb } = PDFLib;
@@ -4099,10 +4100,13 @@
           pag.drawText(linea2, { x: 36, y: 4, size: 5.5, font: f, color: rgb(0.45, 0.48, 0.55) });
         }
         d.setKeywords(["prevencion-terreno", "folio:" + folio]);
-        pdf.bytes = await d.save();
-        pdf.folio = folio;
-        pdf.hash = await huella(pdf.bytes);
-      } catch (e) { console.warn("No se pudo poner el folio", e); }
+        const bytes = await d.save(), hash = await huella(bytes);
+        if (!hash) throw new Error("este navegador no puede calcular la huella");
+        Object.assign(pdf, { bytes, folio, hash });
+      } catch (e) {
+        console.warn("No se pudo poner el folio", e);
+        throw avisoNoGuardado(pdf, e, true);
+      }
       return pdf;
     }
 
@@ -4132,23 +4136,24 @@
       return id;
     }
     // El PDF ya está armado (y firmado) pero el equipo no lo pudo guardar: se dice claro y se puede salvar. Devuelve el error que corta el flujo.
-    function avisoNoGuardado(pdf, causa) {
+    function avisoNoGuardado(pdf, causa, sinFolio = false) {
       document.getElementById("avisoNoGuardado")?.remove();
       let salvado = false;
+      const nombre = sinFolio ? String(pdf.nombreArchivo).replace(/\.pdf$/i, "") + "_SIN_FOLIO.pdf" : pdf.nombreArchivo;
       const f = document.createElement("div");
       f.id = "avisoNoGuardado"; f.className = "hoja-rapida"; f.style.display = "flex"; f.style.zIndex = "90"; f.setAttribute("role", "alertdialog"); f.setAttribute("aria-modal", "true");
-      f.innerHTML = `<div class="hoja-panel"><h2 style="margin:0 0 8px;font-size:19px;color:#b8102a">⛔ NO quedó guardado en este equipo</h2>
-        <p style="margin:0 0 8px"><b>${html(pdf.asunto || pdf.nombreArchivo)}</b> no está en el Historial, no se subirá a Drive y se pierde si cierras la app.</p>
-        <p class="ayuda">Guárdalo o compártelo ahora. Después libera espacio en el equipo y vuelve a generarlo. (${html((causa && causa.message) || "error del equipo")})</p>
+      f.innerHTML = `<div class="hoja-panel"><h2 style="margin:0 0 8px;font-size:19px;color:#b8102a">⛔ ${sinFolio ? "NO se guardó: faltó el folio" : "NO quedó guardado en este equipo"}</h2>
+        <p style="margin:0 0 8px"><b>${html(pdf.asunto || pdf.nombreArchivo)}</b> ${sinFolio ? "no se pudo marcar con folio y huella, así que no está en el Historial ni se subirá a Drive." : "no está en el Historial, no se subirá a Drive y se pierde si cierras la app."}</p>
+        <p class="ayuda">${sinFolio ? "Cierra este aviso y vuelve a generarlo. Si vuelve a fallar, guarda o comparte esta copia SIN FOLIO (no se puede verificar en la app) y avisa." : "Guárdalo o compártelo ahora. Después libera espacio en el equipo y vuelve a generarlo."} (${html((causa && causa.message) || "error del equipo")})</p>
         <button type="button" class="btn btn-principal" id="ngGuardar">💾 Guardar el PDF</button>
         <button type="button" class="btn btn-secundario" id="ngCompartir">📤 Compartir</button>
         <button type="button" class="btn btn-quitar" id="ngCerrar">Cerrar</button><p class="mensaje" id="ngMsj"></p></div>`;
       document.body.appendChild(f);
       const q = id => f.querySelector("#" + id);
-      q("ngGuardar").onclick = () => { descargarArchivo(pdf.bytes, pdf.nombreArchivo, "application/pdf"); salvado = true; q("ngMsj").textContent = "Se guardó en Descargas. Revisa que esté ahí."; };
-      q("ngCompartir").onclick = async () => { if (await compartirPDFEPP(pdf.bytes, pdf.nombreArchivo, pdf.asunto, q("ngMsj"))) salvado = true; };
-      q("ngCerrar").onclick = () => { if (salvado || confirm("¿Cerrar sin guardar el PDF? Ese documento se perderá.")) f.remove(); };
-      return new Error("El documento NO quedó guardado en este equipo. Guárdalo o compártelo desde el aviso, y vuelve a generarlo.");
+      q("ngGuardar").onclick = () => { descargarArchivo(pdf.bytes, nombre, "application/pdf"); salvado = true; q("ngMsj").textContent = "Se guardó en Descargas. Revisa que esté ahí."; };
+      q("ngCompartir").onclick = async () => { if (await compartirPDFEPP(pdf.bytes, nombre, pdf.asunto, q("ngMsj"))) salvado = true; };
+      q("ngCerrar").onclick = () => { if (salvado || confirm(sinFolio ? "¿Cerrar sin guardar esta copia? El documento no quedó guardado: tendrás que generarlo de nuevo." : "¿Cerrar sin guardar el PDF? Ese documento se perderá.")) f.remove(); };
+      return new Error(sinFolio ? "El documento NO se guardó: no se pudo poner el folio. Vuelve a generarlo." : "El documento NO quedó guardado en este equipo. Guárdalo o compártelo desde el aviso, y vuelve a generarlo.");
     }
 
     const html = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -6519,10 +6524,12 @@
       try {
         const bytes = await crearPDF_Informe(infMesActual);
         pdfInforme = { bytes, nombreArchivo: `Informe_Mensual_N${m.numero}_${nombreMes(infMesActual).replace(" ", "_")}.pdf`, asunto: `Informe mensual N°${m.numero} – ${nombreMes(infMesActual)}` };
-        await sellarPDF(pdfInforme, "informe", infMesActual + "-28");
         try {
-          await operacionBD("readwrite", s => s.put({ tipo: "informe", fecha: infMesActual + "-28", asunto: pdfInforme.asunto, detalle: `Informe mensual de gestión preventiva · ${nombreMes(infMesActual)}`, nombreArchivo: pdfInforme.nombreArchivo, creado: Date.now(), pdf: pdfInforme.bytes, folio: pdfInforme.folio || "", hash: pdfInforme.hash || "" }));
-        } catch (e) { const roto = pdfInforme; pdfInforme = null; throw avisoNoGuardado(roto, e); }
+          await sellarPDF(pdfInforme, "informe", infMesActual + "-28");
+          try {
+            await operacionBD("readwrite", s => s.put({ tipo: "informe", fecha: infMesActual + "-28", asunto: pdfInforme.asunto, detalle: `Informe mensual de gestión preventiva · ${nombreMes(infMesActual)}`, nombreArchivo: pdfInforme.nombreArchivo, creado: Date.now(), pdf: pdfInforme.bytes, folio: pdfInforme.folio || "", hash: pdfInforme.hash || "" }));
+          } catch (e) { throw avisoNoGuardado(pdfInforme, e); }
+        } catch (e) { pdfInforme = null; document.getElementById("cajaEnvioInforme").style.display = "none"; throw e; }
         bitacora("Generado", { folio: pdfInforme.folio, doc: pdfInforme.asunto });
         error.textContent = "";
         document.getElementById("infoPDFInforme").textContent = `${pdfInforme.nombreArchivo} · ${(pdfInforme.bytes.length / 1048576).toFixed(1)} MB${pdfInforme.folio ? " · Folio " + pdfInforme.folio : ""}`;
