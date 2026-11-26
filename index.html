@@ -3037,7 +3037,7 @@
         document.getElementById("cajaEnvio").style.display = "block"; document.getElementById("avisoRepetirART").style.display = "none";
         document.getElementById("cajaEnvio").scrollIntoView({ behavior: "smooth" });
       } catch (e) {
-        error.textContent = "No se pudo generar el PDF: " + e.message;
+        error.textContent = textoError("No se pudo generar el PDF: ", e);
       }
     }
 
@@ -3054,7 +3054,8 @@
       document.getElementById("error").textContent = "Error en la app: " + e.message + ". Mándale una captura a Claude.";
     });
     window.addEventListener("unhandledrejection", e => {
-      document.getElementById("error").textContent = "Error en la app: " + (e.reason?.message || e.reason) + ". Mándale una captura a Claude.";
+      if (e.reason?.noGuardado) return;   // ya se avisó en grande que no quedó guardado
+      document.getElementById("error").textContent ="Error en la app: " + (e.reason?.message || e.reason) + ". Mándale una captura a Claude.";
     });
 
     function recopilar() {
@@ -3726,7 +3727,7 @@
         document.getElementById("cajaEnvioIRL").style.display = "block";
         document.getElementById("cajaEnvioIRL").scrollIntoView({ behavior: "smooth" });
       } catch (e) {
-        error.textContent = "No se pudo generar el PDF: " + e.message;
+        error.textContent = textoError("No se pudo generar el PDF: ", e);
       }
     }
 
@@ -4153,8 +4154,10 @@
       q("ngGuardar").onclick = () => { descargarArchivo(pdf.bytes, nombre, "application/pdf"); salvado = true; q("ngMsj").textContent = "Se guardó en Descargas. Revisa que esté ahí."; };
       q("ngCompartir").onclick = async () => { if (await compartirPDFEPP(pdf.bytes, nombre, pdf.asunto, q("ngMsj"))) salvado = true; };
       q("ngCerrar").onclick = () => { if (salvado || confirm(sinFolio ? "¿Cerrar sin guardar esta copia? El documento no quedó guardado: tendrás que generarlo de nuevo." : "¿Cerrar sin guardar el PDF? Ese documento se perderá.")) f.remove(); };
-      return new Error(sinFolio ? "El documento NO se guardó: no se pudo poner el folio. Vuelve a generarlo." : "El documento NO quedó guardado en este equipo. Guárdalo o compártelo desde el aviso, y vuelve a generarlo.");
+      return Object.assign(new Error(sinFolio ? "El documento NO se guardó: no se pudo poner el folio. Vuelve a generarlo." : "El documento NO quedó guardado en este equipo. Guárdalo o compártelo desde el aviso, y vuelve a generarlo."), { noGuardado: true });
     }
+    // Si el PDF sí se armó pero no quedó guardado, el mensaje no dice que "no se pudo armar"
+    function textoError(prefijo, e) { return e && e.noGuardado ? e.message : prefijo + e.message; }
 
     const html = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -4588,7 +4591,7 @@
         document.getElementById("cajaEnvioCheck").style.display = "block";
         document.getElementById("cajaEnvioCheck").scrollIntoView({ behavior: "smooth" });
       } catch (e) {
-        error.textContent = "No se pudo generar el PDF: " + e.message;
+        error.textContent = textoError("No se pudo generar el PDF: ", e);
       }
     }
 
@@ -5161,7 +5164,7 @@
         const bytes = await c.doc.save();
         await compartirPDFEPP(bytes, `Bitacora_auditoria_${hoyISO()}.pdf`, "Bitácora de auditoría", msj);
         bitacora("Bitácora exportada", { det: `${lista.length} eventos` });
-      } catch (e) { msj.textContent = "No se pudo armar la bitácora: " + e.message; }
+      } catch (e) { msj.textContent = textoError("No se pudo armar la bitácora: ", e); }
     }
     const vigente = r => !r.reemplazadoPor;   // un documento corregido se conserva, pero no se cuenta dos veces
     async function registrosDelMes(k) {
@@ -5190,7 +5193,7 @@
     // Baja el zip con todos los PDF del mes k. Solo si la persona confirma que lo guardó, el mes queda respaldado.
     async function descargarRespaldoMes(k) {
       // Primero las Hojas de cargos EPP del mes (van al Historial y al zip); el momento del respaldo se toma DESPUÉS
-      try { await generarHojasEPPMes(k); } catch (e) { alert("No se pudieron armar las hojas de EPP del mes: " + e.message); return false; }
+      try { await generarHojasEPPMes(k); } catch (e) { alert(textoError("No se pudieron armar las hojas de EPP del mes: ", e)); return false; }
       const momento = Date.now();
       const regs = (await todosLosRegistros()).filter(r => mesDeRegistro(r) === k);
       if (!regs.length) { alert(`No hay registros de ${nombreMes(k)} en este equipo.`); return false; }
@@ -5379,7 +5382,7 @@
     async function descargarRespaldoNormativo() {
       const msj = document.getElementById("msjLegal");
       try { await compartirPDFEPP(await crearPDF_RespaldoNormativo(), "Respaldo_normativo_registros_electronicos.pdf", "Respaldo normativo de los registros electrónicos", msj); }
-      catch (e) { msj.textContent = "No se pudo armar el documento: " + e.message; }
+      catch (e) { msj.textContent = textoError("No se pudo armar el documento: ", e); }
     }
 
     /* ----- Constancia de consentimiento (una vez por trabajador) ----- */
@@ -6060,7 +6063,7 @@
         const sub = que === "mes" ? `${nombreMes(mes)} (al ${fechaCLde(hoyISO())})` : "Historial completo";
         const bytes = await crearPDF_HojaCargos(trabajadorDe(lista), lista, sub);
         await compartirPDFEPP(bytes, nombreArchivoEPP(lista[0].nombre, que === "mes" ? mes : "completa"), `Hoja de cargos EPP – ${lista[0].nombre}`, msj);
-      } catch (e) { msj.textContent = "No se pudo armar la hoja: " + e.message; }
+      } catch (e) { msj.textContent = textoError("No se pudo armar la hoja: ", e); }
     }
 
     /* ----- Cierre de mes: una Hoja de cargos por trabajador, al Historial (con folio) y al zip ----- */
@@ -6114,7 +6117,7 @@
         }
         total.setTitle(`Hojas de cargos EPP – copia parcial ${hoyISO()}`);
         if (await compartirPDFEPP(await total.save(), `EPP_Parcial_${hoyISO()}.pdf`, "Hojas de cargos EPP (copia parcial)", null)) guardar("pt_epp_enviado", marca);
-      } catch (e) { alert("No se pudo armar la hoja parcial: " + e.message); }
+      } catch (e) { alert(textoError("No se pudo armar la hoja parcial: ", e)); }
       await avisoEPPSemanal();
     }
     function descartarAvisoEPP() { guardar("pt_epp_avisoDescartado", isoD(inicioSemana())); avisoEPPSemanal(); }
@@ -6362,7 +6365,7 @@
         guardar("pt_inf_ultimoRespaldo", Date.now());
         bitacora("Respaldo completo", { det: `${nombre} · ${regs.length} archivos${clave ? " · cifrado" : " · SIN cifrar"}` });
         aviso.textContent = `✅ Respaldo guardado (${nombre}, ${regs.length} archivos)${clave ? ", cifrado con tu contraseña" : ""}. Guárdalo en un pendrive o mándatelo al correo.` + (clave ? "" : " ⚠️ Va SIN cifrar: define una contraseña en Empresa y formatos → Respaldo cifrado.");
-      } catch (e) { aviso.textContent = e.cancelado ? e.message : "No se pudo armar el respaldo: " + e.message; }
+      } catch (e) { aviso.textContent = e.cancelado ? e.message : textoError("No se pudo armar el respaldo: ", e); }
     }
     async function restaurarRespaldo(input, idAviso = "infRespaldo", pantalla = "informe") {
       const a = input.files[0];
@@ -6449,7 +6452,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         bitacora("Traspaso al PC", { det: `${nombre} · ${regs.length} registros` });
         msj.textContent = `Se guardó ${nombre} con ${regs.length} registros. Mándatelo al PC (correo o WhatsApp).`;
-      } catch (e) { msj.textContent = "No se pudo armar el archivo: " + e.message; }
+      } catch (e) { msj.textContent = textoError("No se pudo armar el archivo: ", e); }
     }
 
     async function importarRegistros(input) {
@@ -6581,7 +6584,7 @@
         document.getElementById("cajaEnvioInforme").scrollIntoView({ behavior: "smooth" });
       } catch (e) {
         console.error(e);
-        error.textContent = "No se pudo generar el informe: " + e.message;
+        error.textContent = textoError("No se pudo generar el informe: ", e);
       }
     }
 
@@ -6958,7 +6961,7 @@
         descargarArchivo(ifos, nombreIFOS, tipoX);
         alDrive(nombreIFOS, ifos, tipoX, [DRIVE_RAIZ, infMesActual, "Informe"], "ifos:" + infMesActual);
         document.getElementById("errorInforme").textContent = "";
-      } catch (e) { document.getElementById("errorInforme").textContent = "No se pudo armar el IFOS: " + e.message; }
+      } catch (e) { document.getElementById("errorInforme").textContent = textoError("No se pudo armar el IFOS: ", e); }
     }
 
 
@@ -7721,7 +7724,7 @@
         document.getElementById("cajaEnvioInforme").scrollIntoView({ behavior: "smooth" });
       } catch (e) {
         console.error(e);
-        error.textContent = "No se pudo armar la carpeta: " + e.message;
+        error.textContent = textoError("No se pudo armar la carpeta: ", e);
       }
     }
 
@@ -8616,7 +8619,7 @@
         }
         descargarArchivo(pdf.bytes, nombreArchivo, "application/pdf");
         msj.textContent = `✅ ${nombreArchivo} · ${Math.round(pdf.bytes.length / 1024)} KB · Folio ${pdf.folio || "—"} (también quedó en el Historial).`;
-      } catch (e) { msj.textContent = "No se pudo generar el PDF: " + e.message; }
+      } catch (e) { msj.textContent = textoError("No se pudo generar el PDF: ", e); }
     }
 
     async function crearPDF_Hallazgos(lista, titulo, k) {
@@ -10022,7 +10025,7 @@
         const pdf = { bytes: await c.doc.save(), nombreArchivo: `Indice_biblioteca_${hoyISO()}.pdf`, asunto: `Índice de la biblioteca de documentos – ${fechaCLde(hoyISO())}` };
         await guardarEnHistorial(null, "biblioteca", pdf, hoyISO(), `${vig.length} documento(s)`);
         await compartirPDFEPP(pdf.bytes, pdf.nombreArchivo, pdf.asunto, document.getElementById("bibMsj"));
-      } catch (e) { avisoBib("No se pudo armar el índice: " + e.message); }
+      } catch (e) { avisoBib(textoError("No se pudo armar el índice: ", e)); }
     }
 
     function reemplazarBib(id) {
@@ -10963,7 +10966,7 @@
         document.getElementById("relNotas").value = "";
         document.querySelectorAll("#relFirmaEntrega .btn-limpiar, #relFirmaRecibe .btn-limpiar").forEach(b => b.click());
         await compartirPDFEPP(pdf.bytes, pdf.nombreArchivo, pdf.asunto, msj);
-      } catch (e) { console.warn(e); err.textContent = "No se pudo armar el PDF: " + e.message; msj.textContent = ""; }
+      } catch (e) { console.warn(e); err.textContent = textoError("No se pudo armar el PDF: ", e); msj.textContent = ""; }
     }
 
     /* =====================================================================
@@ -12015,7 +12018,7 @@
         document.getElementById("cajaAcc").style.display = "block";
         document.getElementById("cajaAcc").scrollIntoView({ behavior: "smooth" });
         pintarAccidentes();
-      } catch (e) { error.textContent = "No se pudo armar el informe: " + e.message; }
+      } catch (e) { error.textContent = textoError("No se pudo armar el informe: ", e); }
     }
     // El accidente queda en el registro del informe mensual (una sola vez; si se corrige, se actualiza)
     function alInformeMensual(a) {
@@ -12102,7 +12105,7 @@
     async function compartirFlashWord(id = accActualId) {
       const a = accPorId(id); if (!a) return;
       try { await compartirWord(await wordFlash(a), `Informe_flash_${slugArchivo(a.nombre)}_${a.fecha}.docx`, `Informe flash – ${a.nombre}`); }
-      catch (e) { document.getElementById("msjAcc").textContent = "No se pudo armar el Word: " + e.message; }
+      catch (e) { document.getElementById("msjAcc").textContent = textoError("No se pudo armar el Word: ", e); }
     }
     async function compartirFlashPDF(id = accActualId) {
       const a = accPorId(id), r = a && (await todosLosRegistros()).find(x => x.tipo === "accidente" && x.accidente === a.id && vigente(x));
@@ -12116,7 +12119,7 @@
         await compartirWord(bytes, nombre, `Investigación de accidente – ${a.nombre}`);
         alDrive(nombre, bytes, TIPO_DOCX, [DRIVE_RAIZ, a.fecha.slice(0, 7), "Accidentes"], "investigacion:" + a.id);
         bitacora("Investigación de accidente (Word)", { doc: `${a.nombre} · ${fechaCLde(a.fecha)}` });
-      } catch (e) { document.getElementById("msjAcc").textContent = "No se pudo armar la investigación: " + e.message; }
+      } catch (e) { document.getElementById("msjAcc").textContent = textoError("No se pudo armar la investigación: ", e); }
     }
     function pintarAccidentes() {
       const cont = document.getElementById("accLista");
@@ -12683,7 +12686,7 @@
         document.getElementById("cajaEnvioDoc").style.display = "block";
         document.getElementById("cajaEnvioDoc").scrollIntoView({ behavior: "smooth" });
         pintarProgramaDoc();
-      } catch (e) { error.textContent = "No se pudo generar el PDF: " + e.message; }
+      } catch (e) { error.textContent = textoError("No se pudo generar el PDF: ", e); }
     }
     async function compartirDoc() { if (pdfDoc) await compartirPDFEPP(pdfDoc.bytes, pdfDoc.nombreArchivo, pdfDoc.asunto, document.getElementById("mensajeDoc")); }
     function guardarPDFDoc() {
@@ -13134,7 +13137,7 @@
       try {
         const bytes = await crearPDF_Documento({ pl, items, fecha: hoyISO(), duracion: hay ? 90 : 0, horasPersona: hay ? 4.5 : 0 });
         await compartirPDFEPP(bytes, `Ejemplo_${slugArchivo(pl.nombre)}.pdf`, `Ejemplo – ${pl.nombre}`, msj);
-      } catch (e) { msj.textContent = "No se pudo armar el ejemplo: " + e.message; }
+      } catch (e) { msj.textContent = textoError("No se pudo armar el ejemplo: ", e); }
     }
 
     avisoProgramaMenu();
