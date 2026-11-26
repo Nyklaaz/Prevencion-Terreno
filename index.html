@@ -11267,7 +11267,7 @@
         if (gana === "R") adoptar.set(id, R); else subir.set(id, { ver: Math.max(x.ver, R.ver + 1), mod: x.mod, d: L });
       }
       // Lo que llega de otros equipos no se aplica con algo a medio llenar (se reintenta enseguida)
-      if ((adoptar.size || quitar.size) && hayDatosSinGuardar()) { res.aplazado = true; adoptar.clear(); quitar.clear(); }
+      if ((adoptar.size || quitar.size) && !dom.siempre && hayDatosSinGuardar()) { res.aplazado = true; adoptar.clear(); quitar.clear(); }
       if (adoptar.size || quitar.size) {
         lsAplicando = true;
         try { dom.aplicar(new Map([...adoptar].map(([id, R]) => [id, R.d])), quitar); } finally { lsAplicando = false; }
@@ -11405,6 +11405,7 @@
     const claveDupDoc = (tipo, raw) => tipo + "|" + (String(raw).length > 40 ? hashCfg(String(raw)) : String(raw)).slice(0, 60);
     LS.docs = {
       archivo: "docs-indice.json", claves: ["pt_docs_ind"],
+      siempre: true,   // es solo el índice para avisar duplicados: no toca lo que se está llenando, así que no espera
       leer() { const m = new Map(), c = docCorte(); for (const x of docsInd()) { const d = normDoc(x); if (d.fo && d.t && d.k && d.f && d.f >= c) m.set(d.fo, d); } return m; },
       limpiar(d) { if (!d || typeof d !== "object") return null; const x = normDoc(d); return x.fo && x.t && x.k && x.f && x.f >= docCorte() ? x : null; },
       aplicar(adoptar) { const arr = docsInd(); for (const [fo, d] of adoptar) { const i = arr.findIndex(x => x.fo === fo); if (i >= 0) arr[i] = d; else arr.push(d); } guardar("pt_docs_ind", arr); }
