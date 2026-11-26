@@ -2816,12 +2816,12 @@
         if (!habiaSW) return;
         let t0 = 0; try { t0 = +sessionStorage.getItem("pt_sw_recarga") || 0; } catch {}
         if (Date.now() - t0 < 10 * 60 * 1000) return;   // máx. 1 vez cada 10 min (sin bucles)
-        const intentar = n => {
-          let libre = false; try { libre = document.querySelector(".pantalla.activa")?.id === "menu" && !hayDatosSinGuardar() && !subiendoDrive; } catch {}
-          if (libre) { try { sessionStorage.setItem("pt_sw_recarga", String(Date.now())); } catch {} location.reload(); }
-          else if (n < 40) setTimeout(() => intentar(n + 1), 15000);
+        const intentar = () => {
+          let libre = false; try { libre = document.querySelector(".pantalla.activa")?.id === "menu" && !hayDatosSinGuardar() && !quedaAlgoEscrito() && !subiendoDrive; } catch {}
+          if (libre) { try { sessionStorage.setItem("pt_sw_recarga", String(Date.now())); } catch {} bloquearAlSalir("Actualizando la app…"); location.reload(); }
+          else setTimeout(intentar, 15000);   // sin rendirse: se recarga cuando no quede nada a medias (o al volver a abrir)
         };
-        intentar(0);
+        intentar();
       });
       navigator.serviceWorker.register("sw.js")
         .then(reg => { document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); }); return navigator.serviceWorker.ready; })
@@ -4131,6 +4131,7 @@
         console.warn("No se pudo guardar en el historial", e);
         throw avisoNoGuardado(pdf, e);
       }
+      marcarGuardado();
       try { docsIndiceAgregar(pdf, tipo, fecha, previo ? previo.folio : ""); } catch (e) { console.warn("No se pudo anotar en el índice de documentos", e); }
       bitacora(previo ? "Corregido" : "Generado", { folio: pdf.folio, doc: pdf.asunto, reemplaza: previo ? previo.folio : "" });
       subirPendientesDrive();   // a Google Drive, si está conectado (si no, queda en cola)
@@ -4139,6 +4140,7 @@
     // El PDF ya está armado (y firmado) pero el equipo no lo pudo guardar: se dice claro y se puede salvar. Devuelve el error que corta el flujo.
     function avisoNoGuardado(pdf, causa, sinFolio = false) {
       document.getElementById("avisoNoGuardado")?.remove();
+      marcarSinGuardar();
       let salvado = false;
       const nombre = sinFolio ? String(pdf.nombreArchivo).replace(/\.pdf$/i, "") + "_SIN_FOLIO.pdf" : pdf.nombreArchivo;
       const f = document.createElement("div");
@@ -5759,7 +5761,7 @@
     function puedeRenovarSolo() {
       if (!driveConfigurado() || leerGuardado("pt_drive_activo", "") !== "1" || driveToken() || !navigator.onLine || document.hidden) return false;
       if (sessionStorage.getItem("pt_drive_requiere") === "1" || (+leerGuardado("pt_drive_fallos", 0) || 0) >= 2) return false;   // tras 2 fallos seguidos solo el toque del usuario lo reintenta
-      if (hayDatosSinGuardar()) return false;
+      if (hayDatosSinGuardar() || quedaAlgoEscrito()) return false;   // ir a Google borra lo escrito en cualquier pantalla
       const ahora = Date.now();
       return ahora - (+leerGuardado("pt_drive_intento", 0) || 0) > ESPERA_RENOVAR && ahora - (+leerGuardado("pt_drive_fallo", 0) || 0) > ESPERA_TRAS_FALLO;
     }
@@ -5768,11 +5770,13 @@
     // Lo que la persona llenó y sigue ahí en cualquier pantalla, aunque ahora esté en otra: una recarga lo borraría.
     // (No cuentan Empresa, Ajustes, Historial ni Calendario: ahí son ajustes y filtros.)
     const camposDePersona = new Set();
-    ["input", "change", "pointerdown"].forEach(tipo => document.addEventListener(tipo, e => {
+    ["input", "pointerdown"].forEach(tipo => document.addEventListener(tipo, e => {   // "change" no: llega tarde, al salir del campo, y volvería a marcar lo ya guardado
       const c = e.target;
       if (!e.isTrusted || !c.matches?.(tipo === "pointerdown" ? "canvas" : "input, textarea, select") || ["search", "file", "button", "submit", "hidden"].includes(c.type)) return;
       if (!c.closest("#empresa, #ajustes, #historial, #calendario")) camposDePersona.add(c);
     }, true));
+    const marcarGuardado = () => { for (const c of camposDePersona) if (c.closest(".pantalla.activa")) camposDePersona.delete(c); };
+    const marcarSinGuardar = () => { for (const c of document.querySelectorAll(".pantalla.activa input, .pantalla.activa textarea")) if (!["checkbox", "radio", "button", "submit", "file", "hidden", "search"].includes(c.type) && String(c.value || "").trim() && !c.closest("#empresa, #ajustes, #historial, #calendario")) camposDePersona.add(c); };
     function quedaAlgoEscrito() {
       return [...camposDePersona].some(c => {
         if (!c.isConnected) return false;
@@ -5799,6 +5803,7 @@
         const hoja = document.getElementById("halRapido");
         if (!puedeRenovarSolo() || subiendoDrive || document.querySelector(".pantalla.activa")?.id !== "menu" || (hoja && hoja.style.display !== "none")) return;
         guardar("pt_drive_intento", Date.now());
+        bloquearAlSalir("Renovando el permiso de Google Drive…");
         conectarDrive(true);
       }, 1500);
     }
@@ -5930,7 +5935,7 @@
       try {
         await guardarEntregaEPP({ rut, nombre, rutTxt, cargo, obra, fecha, items, firmaTrab: cT.toDataURL("image/png"), prevNombre, firmaPrev: cP.toDataURL("image/png"), creado: Date.now() });
       } catch (e) { return falla("No se pudo guardar la entrega: " + e.message); }
-      error.textContent = "";
+      error.textContent = ""; marcarGuardado();
       // Recordamos obra, prevencionista y N° de zapato; si el trabajador es nuevo, queda en el listado
       guardar("pt_epp_obra", obra); guardar("pt_epp_prev", prevNombre);
       const zap = document.querySelector('#eppElementos [data-i="0"]');
@@ -6591,6 +6596,7 @@
             await operacionBD("readwrite", s => s.put({ tipo: "informe", fecha: infMesActual + "-28", asunto: pdfInforme.asunto, detalle: `Informe mensual de gestión preventiva · ${nombreMes(infMesActual)}`, nombreArchivo: pdfInforme.nombreArchivo, creado: Date.now(), pdf: pdfInforme.bytes, folio: pdfInforme.folio || "", hash: pdfInforme.hash || "" }));
           } catch (e) { throw avisoNoGuardado(pdfInforme, e); }
         } catch (e) { pdfInforme = null; document.getElementById("cajaEnvioInforme").style.display = "none"; throw e; }
+        marcarGuardado();
         bitacora("Generado", { folio: pdfInforme.folio, doc: pdfInforme.asunto });
         error.textContent = "";
         document.getElementById("infoPDFInforme").textContent = `${pdfInforme.nombreArchivo} · ${(pdfInforme.bytes.length / 1048576).toFixed(1)} MB${pdfInforme.folio ? " · Folio " + pdfInforme.folio : ""}`;
@@ -11074,14 +11080,14 @@
       el.textContent = t || (sincronizandoCfg ? "☁️ Sincronizando la configuración…" : !driveConfigurado() ? "Con Google Drive conectado, la configuración se comparte entre tus equipos." : /^Hay cambios/.test(extraCfg) ? "☁️ " + extraCfg : ultimaSyncCfg ? `☁️ Configuración al día ${hace(Date.now() - ultimaSyncCfg)}${extraCfg ? " · " + extraCfg : ""}` : "☁️ Configuración aún sin sincronizar");
     }
     // Con mala señal la recarga puede demorar unos segundos: mientras tanto no se puede escribir (se perdería)
-    function recargarPorCfg() {
+    function bloquearAlSalir(texto) {
       document.activeElement?.blur?.(); document.body.inert = true;
-      const t = document.createElement("div"); t.id = "recargandoCfg"; t.setAttribute("role", "status");
+      const t = document.createElement("div"); t.id = "saliendoApp"; t.setAttribute("role", "status");
       t.style.cssText = "position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:rgba(5,8,15,.75);color:#fff;font-size:17px";
-      t.textContent = "Actualizando la configuración de otro equipo…"; document.documentElement.appendChild(t);
-      location.reload();
-      setTimeout(() => { document.body.inert = false; t.remove(); }, 20000);   // si la recarga no llegara, no queda bloqueada
+      t.textContent = texto; document.documentElement.appendChild(t);
+      setTimeout(() => { document.body.inert = false; t.remove(); }, 20000);   // si la página no llegara a cambiar, no queda bloqueada
     }
+    function recargarPorCfg() { bloquearAlSalir("Actualizando la configuración de otro equipo…"); location.reload(); }
     function programarSyncCfg() { clearTimeout(temporizadorCfg); temporizadorCfg = setTimeout(() => sincronizarCfg(true), 4000); }
     async function sincronizarCfg(silencioso = true, respetarEspera = false) {
       if (sincronizandoCfg) return;
