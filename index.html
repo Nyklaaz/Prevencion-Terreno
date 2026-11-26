@@ -11058,6 +11058,15 @@
       const el = document.getElementById("cfgSyncTxt"); if (!el) return;
       el.textContent = t || (sincronizandoCfg ? "☁️ Sincronizando la configuración…" : !driveConfigurado() ? "Con Google Drive conectado, la configuración se comparte entre tus equipos." : /^Hay cambios/.test(extraCfg) ? "☁️ " + extraCfg : ultimaSyncCfg ? `☁️ Configuración al día ${hace(Date.now() - ultimaSyncCfg)}${extraCfg ? " · " + extraCfg : ""}` : "☁️ Configuración aún sin sincronizar");
     }
+    // Con mala señal la recarga puede demorar unos segundos: mientras tanto no se puede escribir (se perdería)
+    function recargarPorCfg() {
+      document.activeElement?.blur?.(); document.body.inert = true;
+      const t = document.createElement("div"); t.id = "recargandoCfg"; t.setAttribute("role", "status");
+      t.style.cssText = "position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:rgba(5,8,15,.75);color:#fff;font-size:17px";
+      t.textContent = "Actualizando la configuración de otro equipo…"; document.documentElement.appendChild(t);
+      location.reload();
+      setTimeout(() => { document.body.inert = false; t.remove(); }, 20000);   // si la recarga no llegara, no queda bloqueada
+    }
     function programarSyncCfg() { clearTimeout(temporizadorCfg); temporizadorCfg = setTimeout(() => sincronizarCfg(true), 4000); }
     async function sincronizarCfg(silencioso = true, respetarEspera = false) {
       if (sincronizandoCfg) return;
@@ -11069,7 +11078,7 @@
       detectarCambiosCfg();
       if (respetarEspera && Date.now() - ultimaMemCfg < 120000 && !hayCfgPendiente() && !equipoNuevoCfg()) return;
       sincronizandoCfg = true; extraCfg = ""; textoSyncCfg();
-      const adoptados = []; let conflicto = false, aplazados = 0;
+      const adoptados = [], pendientes = [], verAlAplicar = {}; let conflicto = false, aplazados = 0;
       try {
         const meta = leerGuardado("pt_cfg_meta", {}); meta._visto = meta._visto || {};
         for (const [arch, bl] of Object.entries(CFG_ARCHIVOS)) {
@@ -11086,11 +11095,7 @@
             else if (d.acc === "empujar") { const ver = Math.max(m.ver, (R ? R.ver : 0) + 1); subir[b] = { ver, mod: m.mod || Date.now(), datos: aObjetoCfg(claves, datosL), h: hL }; }
             else if (d.acc === "adoptar") {
               if (hayDatosSinGuardar() || (+sessionStorage.getItem("pt_cfg_recargas") || 0) >= 3) { aplazados++; continue; }   // no se recarga con algo a medio llenar
-              if (!vacioL) { const prev = leerGuardado("pt_cfg_previo", {}); prev[b] = { datos: aObjetoCfg(claves, datosL), cuando: Date.now() }; guardar("pt_cfg_previo", prev); }
-              claves.forEach((k, i) => { const v = R.datos[i]; try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch {} });
-              if (b === "paquete") { try { localStorage.setItem("pt_cfg_origen_sync", "1"); } catch {} }
-              Object.assign(m, { h: hR, hl: hR, v: R.ver, ver: R.ver, mod: R.mod, ev: false, vacio: false });
-              adoptados.push(b); if (d.conflicto) conflicto = true;
+              pendientes.push({ arch, b, claves, datosL, hL, vacioL, R, hR, conflicto: d.conflicto });   // se aplica al final, justo antes de recargar
             }
           }
           if (Object.keys(subir).length) {
@@ -11101,8 +11106,22 @@
             await subirArchivoDrive(arch, bytes, "application/json", [DRIVE_RAIZ], rem.id);
             for (const s of Object.entries(subir)) { const m = meta[s[0]]; m.h = s[1].h; m.hl = s[1].h; m.v = s[1].ver; m.ver = s[1].ver; }
             meta._visto[arch] = "";   // la próxima vez se vuelve a leer (el modifiedTime nuevo lo pone Drive)
-          } else if (rem.mt && !rem.danado && aplazados === aplazadosAntes) meta._visto[arch] = rem.mt;
+          } else if (rem.mt && !rem.danado && aplazados === aplazadosAntes) {
+            if (pendientes.some(p => p.arch === arch)) verAlAplicar[arch] = rem.mt; else meta._visto[arch] = rem.mt;
+          }
         }
+        // Mientras Drive respondía la persona pudo empezar a escribir: se mira de nuevo AQUÍ. Desde este punto hasta recargar no hay esperas.
+        if (pendientes.length && hayDatosSinGuardar()) aplazados += pendientes.splice(0).length;
+        for (const p of pendientes) {
+          const m = meta[p.b];
+          if (huellaBloqueCfg(leerBloqueCfg(p.claves)) !== p.hL) { delete verAlAplicar[p.arch]; continue; }   // se cambió aquí mientras tanto: se resuelve en la próxima vuelta
+          if (!p.vacioL) { const prev = leerGuardado("pt_cfg_previo", {}); prev[p.b] = { datos: aObjetoCfg(p.claves, p.datosL), cuando: Date.now() }; guardar("pt_cfg_previo", prev); }
+          p.claves.forEach((k, i) => { const v = p.R.datos[i]; try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch {} });
+          if (p.b === "paquete") { try { localStorage.setItem("pt_cfg_origen_sync", "1"); } catch {} }
+          Object.assign(m, { h: p.hR, hl: p.hR, v: p.R.ver, ver: p.R.ver, mod: p.R.mod, ev: false, vacio: false });
+          adoptados.push(p.b); if (p.conflicto) conflicto = true;
+        }
+        if (pendientes.length) for (const [arch, mt] of Object.entries(verAlAplicar)) meta._visto[arch] = mt;
         guardar("pt_cfg_meta", meta);
         cfgAplazado = aplazados > 0;
         if (aplazados) extraCfg = (+sessionStorage.getItem("pt_cfg_recargas") || 0) >= 3 ? "Hay cambios de otro equipo esperando: se aplican al volver a abrir la app" : TXT_ESPERA;
@@ -11110,9 +11129,9 @@
         if (adoptados.length) {
           sessionStorage.setItem("pt_cfg_recargas", String((+sessionStorage.getItem("pt_cfg_recargas") || 0) + 1));
           sessionStorage.setItem("pt_cfg_aviso", conflicto ? "Configuración actualizada desde otro equipo (se usó la más reciente)" : "Configuración actualizada desde otro equipo");
-          bitacora("Configuración actualizada desde Drive", { det: adoptados.join(", ") });
+          sessionStorage.setItem("pt_cfg_bitacora", adoptados.join(", "));   // se anota al abrir de nuevo
           if (document.querySelector(".pantalla.activa")?.id === "empresa") sessionStorage.setItem("pt_abrirEmpresa", "1");   // vuelve a la pantalla donde estaba
-          setTimeout(() => location.reload(), 300);
+          recargarPorCfg();
           return;
         }
       } catch (e) { extraCfg = e.sinPermiso ? "Google Drive necesita reconectarse" : silencioso ? "sin conexión con Drive" : "no se pudo sincronizar (" + e.message + ")"; }
@@ -11137,6 +11156,7 @@
       guardar = function (clave) { const r = _guardarCfg.apply(this, arguments); if (CFG_CLAVES.has(clave) && detectarCambiosCfg()) programarSyncCfg(); return r; };
     }
     detectarCambiosCfg();
+    try { const d = sessionStorage.getItem("pt_cfg_bitacora"); if (d) { sessionStorage.removeItem("pt_cfg_bitacora"); bitacora("Configuración actualizada desde Drive", { det: d }); } } catch {}
     try { const a = sessionStorage.getItem("pt_cfg_aviso"); if (a) { sessionStorage.removeItem("pt_cfg_aviso"); extraCfg = a; const c = document.getElementById("cfgAviso"); if (c) { c.textContent = "☁️ " + a; c.style.display = "block"; setTimeout(() => { c.style.display = "none"; }, 20000); } } } catch {}
 
     /* =====================================================================
