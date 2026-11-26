@@ -4258,14 +4258,55 @@
         setTimeout(() => { boton.dataset.confirmar = ""; boton.textContent = "🗑️"; }, 4000);
         return;
       }
-      const r = regsMemoria[id];
+      const reponer = () => { boton.dataset.confirmar = ""; boton.textContent = "🗑️"; };
+      const leer = async () => { try { return (await operacionBD("readonly", s => s.get(id))) || regsMemoria[id]; } catch { return regsMemoria[id]; } };
+      let r = await leer();   // el estado de ahora: pudo subir a Drive después de pintar la lista
+      if (r && !r.drive) {
+        if (!(await avisoSinDrive(r, leer))) { reponer(); return; }
+        r = await leer();
+      }
       const motivo = prompt(`¿Por qué se borra "${r ? r.asunto : "este documento"}"?\n(Queda anotado en la bitácora con su folio y huella)`, "");
-      if (motivo === null) { boton.dataset.confirmar = ""; boton.textContent = "🗑️"; return; }
-      if (!motivo.trim()) { alert("Escribe el motivo para poder borrarlo."); boton.dataset.confirmar = ""; boton.textContent = "🗑️"; return; }
+      if (motivo === null) { reponer(); return; }
+      if (!motivo.trim()) { alert("Escribe el motivo para poder borrarlo."); reponer(); return; }
       try { await operacionBD("readwrite", s => s.delete(id)); } catch {}
-      await bitacora("Borrado", { folio: r?.folio, doc: r?.asunto, motivo: motivo.trim(), huella: (r?.hash || "").slice(0, 16) });
+      await bitacora("Borrado", { folio: r?.folio, doc: r?.asunto, motivo: motivo.trim(), huella: (r?.hash || "").slice(0, 16), ...(r && !r.drive ? { det: "Se borró sin copia en Drive" } : {}) });
       if (r && r.tipo === "casi" && r.reporteId) quitarCasiBorrado(r.reporteId);
       pintarHistorial();
+    }
+
+    // Antes de borrar un PDF que no está en Drive: se dice que se pierde y se ofrece subirlo. true = seguir borrando (lo confirmó la persona).
+    function avisoSinDrive(r, leer) {
+      return new Promise(resolver => {
+        document.getElementById("avisoSinDrive")?.remove();
+        const f = document.createElement("div");
+        f.id = "avisoSinDrive"; f.className = "hoja-rapida"; f.style.display = "flex"; f.style.zIndex = "90"; f.setAttribute("role", "alertdialog"); f.setAttribute("aria-modal", "true");
+        f.innerHTML = `<div class="hoja-panel"><h2 id="sdTitulo" style="margin:0 0 8px;font-size:19px;color:#b8102a">⚠️ No está en Drive: si lo borras, se pierde</h2>
+          <p style="margin:0 0 8px"><b>${html(r.asunto || r.nombreArchivo)}</b>${r.folio ? " · " + html(r.folio) : ""}<br><span class="ayuda">La app no tiene copia de este PDF en tu Drive.</span></p>
+          <button type="button" class="btn btn-principal" id="sdSubir">☁️ Subir ahora</button>
+          <button type="button" class="btn btn-quitar" id="sdBorrar">Borrar igual (se pierde)</button>
+          <button type="button" class="btn btn-secundario" id="sdCancelar">Cancelar</button><p class="mensaje" id="sdMsj" aria-live="polite"></p></div>`;
+        document.body.appendChild(f);
+        const q = id => f.querySelector("#" + id), msj = t => { q("sdMsj").textContent = t; };
+        const cerrar = seguir => { f.remove(); resolver(seguir); };
+        q("sdBorrar").onclick = () => cerrar(true);
+        q("sdCancelar").onclick = () => cerrar(false);
+        q("sdSubir").onclick = async () => {
+          if (!driveConfigurado()) { msj("Google Drive no está configurado en este equipo (Empresa y formatos → Google Drive). Cancela y usa 💾 Guardar para sacar una copia."); return; }
+          if (!navigator.onLine) { msj("Sin señal: todavía no se puede subir. No lo borres aún."); return; }
+          if (!driveToken()) { msj("El permiso de Google venció: te llevo a reconectar. El documento sigue aquí."); conectarDrive(); return; }
+          q("sdSubir").disabled = true; msj("Subiendo a tu Drive…");
+          await subirPendientesDrive(true);
+          for (let i = 0; i < 60 && subiendoDrive; i++) await new Promise(listo => setTimeout(listo, 500));   // ya había una subida en curso: se espera
+          const a = await leer();
+          q("sdSubir").disabled = false;
+          if (a && a.drive) {
+            q("sdTitulo").textContent = "✅ Ya está en tu Drive"; q("sdTitulo").style.color = "";
+            q("sdSubir").style.display = "none"; q("sdBorrar").textContent = "Borrar de este equipo";
+            f.querySelector(".ayuda").textContent = "La copia queda en tu Drive."; msj("");
+            if (document.getElementById("historial").classList.contains("activa")) pintarHistorial();
+          } else msj("Todavía no está en Drive (mala señal o error de Drive). No lo borres aún.");
+        };
+      });
     }
 
     // Catálogo de check list: viene del paquete de la empresa
