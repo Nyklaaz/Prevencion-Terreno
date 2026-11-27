@@ -864,7 +864,7 @@
 
           <!-- Se ve cuando todavía NO hay listado guardado en el celular -->
           <div id="sinListado" class="cargar-listado">
-            <p><b>Carga el listado de personal</b> (el Excel de la obra). Queda guardado solo en este celular.</p>
+            <p><b>Carga el listado de personal</b> (el Excel de la obra). Se guarda en este equipo y, si Google Drive está conectado, se sube a Google Drive, desde donde pasa a tus otros equipos.</p>
             <label class="btn btn-secundario" style="margin:0">📂 Elegir archivo Excel
               <input type="file" accept=".xls,.xlsx,.csv" onchange="cargarListado(this)" hidden>
             </label>
@@ -952,7 +952,7 @@
         </details>
         <details class="exportar">
           <summary>📒 Bitácora (registro de auditoría)</summary>
-          <p class="ayuda">Todo lo que pasa con los documentos queda anotado aquí: generado, corregido (con el folio al que corrige), borrado (con su motivo), respaldos, restauraciones y traspasos. Cada anotación está encadenada a la anterior: si alguien la altera, se nota.</p>
+          <p class="ayuda">Todo lo que pasa con los documentos queda anotado aquí: generado, corregido (con el folio al que corrige), borrado (con su motivo) y respaldos. Cada anotación lleva la huella de la anterior, lo que permite notar cambios hechos sin recalcular la cadena. Quien tenga acceso a la base puede recalcularla: no es una prueba externa.</p>
           <p class="mensaje" id="bitEstado"></p>
           <button type="button" class="btn btn-secundario" onclick="descargarBitacora()">📄 Descargar bitácora (PDF)</button>
           <p class="mensaje" id="msjBit"></p>
@@ -1319,7 +1319,7 @@
         </div>
         <details class="exportar" id="empAccCaja">
           <summary>🚑 Datos para los informes de accidentes</summary>
-          <p class="ayuda">Van en el informe flash y en la investigación. Se guardan solo en este equipo (no en la página pública de la app).</p>
+          <p class="ayuda">Van en el informe flash y en la investigación. Se guardan en la configuración de la app y, si Google Drive está conectado, pasan a tus otros equipos con la sincronización.</p>
           <div class="dos-col">
             <div><label>Representante legal</label><input type="text" id="empRep"></div>
             <div><label>RUT del representante</label><input type="text" id="empRepRut" onchange="this.value = formatearRut(this.value)"></div>
@@ -1429,7 +1429,7 @@
 
       <div class="tarjeta">
         <h2>📊 Matriz de riesgos (IPER)</h2>
-        <p class="ayuda">Carga el Excel de tu matriz (IPER). El 💡 de cada ART te sugiere primero los peligros, riesgos y medidas de TU matriz para ese puesto, y puedes consultarla en terreno sin internet. Queda solo en este equipo (y en el respaldo cifrado). Para cambiarla, edítala en el Excel y vuelve a cargarla.</p>
+        <p class="ayuda">Carga el Excel de tu matriz (IPER). El 💡 de cada ART te sugiere primero los peligros, riesgos y medidas de TU matriz para ese puesto, y puedes consultarla en terreno sin internet. Queda guardada en este equipo y, si Google Drive está conectado, se sube a Google Drive; el respaldo puede ir cifrado o sin cifrar. Para cambiarla, edítala en el Excel y vuelve a cargarla.</p>
         <p class="mensaje" id="mzEstado"></p>
         <label class="btn btn-secundario" style="margin:0">📥 Cargar la matriz (Excel)
           <input type="file" accept=".xlsx,.xls" onchange="cargarMatrizExcel(this)" hidden></label>
@@ -1603,7 +1603,7 @@
       <div class="tarjeta acc-urgente">
         <h2>⚠️ Primero lo primero</h2>
         <p><b>1.</b> Atención inmediata del trabajador y traslado al organismo administrador.<br>
-           <b>2.</b> DIAT al organismo administrador dentro de 24 horas (art. 76, Ley 16.744).<br>
+           <b>2.</b> DIAT al organismo administrador dentro de 24 horas (D.S. 101, art. 71 letra b).<br>
            <b>3.</b> Si es <b>grave o fatal</b>: suspender la faena afectada y avisar de inmediato a la Inspección del Trabajo y a la SEREMI de Salud (art. 76, Ley 16.744).</p>
       </div>
       <div class="tarjeta" id="plazoAccCaja">
@@ -4084,7 +4084,7 @@
     // Documentos que se firman en el momento, delante de quien registra (el informe reutiliza firmas: no va)
     const FIRMA_PRESENCIAL = ["charla", "irl", "check", "epp", "consentimiento", "documento", "accidente", "relevo"];
     // La versión es la de ESTA página (no la de las copias guardadas, que pueden convivir). Cambiarla junto con VERSION en sw.js.
-    const VERSION_APP = "2026-11-26c";
+    const VERSION_APP = "2026-11-27a";
     const versionApp = async () => VERSION_APP;
     // Estampa el folio al pie de cada página y cambia pdf.bytes por la versión sellada.
     // Si no puede poner folio y huella, avisa y LANZA error: nunca se guarda un documento sin ellos.
@@ -5266,31 +5266,31 @@
 
     /* =====================================================================
        RESPALDO NORMATIVO Y CONSENTIMIENTO DE FIRMA ELECTRÓNICA
-       Textos revisados el 14-11-2026 en bcn.cl (Biblioteca del Congreso) y dt.gob.cl (Dirección del Trabajo).
+       Textos revisados el 27-11-2026 en bcn.cl (Biblioteca del Congreso) y dt.gob.cl (Dirección del Trabajo).
        Documento informativo: no reemplaza asesoría legal.
        ===================================================================== */
     const NORMAS_RESPALDO = [
       ["Ley N° 19.799, art. 3", "Los actos y contratos suscritos por medio de firma electrónica son válidos de la misma manera y producen los mismos efectos que los celebrados por escrito y en soporte de papel. La firma electrónica, cualquiera sea su naturaleza, se mirará como firma manuscrita para todos los efectos legales."],
       ["Ley N° 19.799, art. 2, letras d) y f)", "Documento electrónico es toda representación de un hecho, imagen o idea creada o almacenada por medios electrónicos (incluye las fotografías que forman parte de los registros). Firma electrónica es cualquier sonido, símbolo o proceso electrónico que permite identificar al menos formalmente a su autor (la firma trazada en la pantalla)."],
-      ["Ley N° 19.799, art. 5", "Los documentos electrónicos pueden presentarse en juicio. Los instrumentos privados suscritos con firma electrónica tienen el valor probatorio que corresponda de acuerdo con las reglas generales."],
+      ["Ley N° 19.799, art. 5", "Los documentos electrónicos pueden presentarse en juicio. Los instrumentos privados suscritos con firma electrónica tienen el valor probatorio que corresponda de acuerdo con las reglas generales. Con firma electrónica avanzada tienen el mismo valor que un instrumento público, pero no hacen fe de su fecha sin un fechado electrónico de un prestador acreditado. La firma de esta app es simple."],
       ["D.S. N° 44 de 2024 (Ministerio del Trabajo y Previsión Social), art. 72", "La entidad empleadora debe registrar y respaldar de forma documental y fidedigna la información vinculada a la gestión de los riesgos laborales y mantenerla, preferentemente en formato electrónico, a disposición de la entidad fiscalizadora y del organismo administrador."],
-      ["D.S. N° 44 de 2024, art. 15", "Obliga a informar a cada persona trabajadora, previo al inicio de las labores, los riesgos, las medidas preventivas y los métodos de trabajo correctos. No exige un soporte de papel para dejar constancia de ello."],
+      ["D.S. N° 44 de 2024, art. 15", "La entidad empleadora debe garantizar que cada persona trabajadora, previo al inicio de las labores, reciba información oportuna y adecuada sobre los riesgos de sus labores, las medidas preventivas y los métodos de trabajo correctos."],
       ["Dirección del Trabajo, Ord. N° 477 (27-01-2017)", "Los documentos de la relación laboral son instrumentos privados; cuando se requiere la firma del trabajador, basta una firma electrónica simple para la validez del instrumento."],
-      ["Dirección del Trabajo, Dictamen N° 0789/015 (16-02-2015)", "Acepta la documentación laboral electrónica, con el consentimiento expreso de las personas trabajadoras y con la documentación disponible para la fiscalización."],
-      ["Ley N° 19.628 y Ley N° 21.719 (protección de datos personales)", "Los datos personales de las personas trabajadoras se tratan solo para la finalidad informada (seguridad y salud en el trabajo), con medidas de seguridad, y su titular puede pedir acceso, rectificación y supresión. La Ley N° 21.719 (publicada el 13-12-2024) reemplaza el régimen de la Ley N° 19.628 desde su entrada en vigencia, fijada para el 1-12-2026 (hay un proyecto de ley para postergarla)."],
-      ["Dirección del Trabajo, Ord. N° 754 (19-11-2025)", "No existen inconvenientes jurídicos para crear, firmar y gestionar electrónicamente la documentación laboral, incluida la de seguridad y salud en el trabajo: comprobantes de entrega de EPP, actividades del Derecho a Saber, capacitaciones, charlas y firma de asistencia. Excepción: las actividades que requieren la comparecencia personal del trabajador (por ejemplo, un curso práctico de extintores) deben realizarse en forma presencial; la firma electrónica no las reemplaza. En esta aplicación todas las firmas se trazan en forma presencial."],
-      ["Código del Trabajo, art. 456", "El tribunal aprecia la prueba conforme a las reglas de la sana crítica: las fotografías, los folios, las fechas y los respaldos se ponderan en su conjunto."]
+      ["Dirección del Trabajo, Dictamen N° 0789/015 (16-02-2015)", "El Dictamen N° 0789/015 acepta la documentación laboral electrónica con requisitos que deben cumplirse todos a la vez: consentimiento expreso de cada trabajador, en el contrato de trabajo o en un anexo; envío a la casilla de correo particular del trabajador; consulta del fiscalizador por internet desde la página web de la empresa; medida de seguridad acordada; y ratificación ante el fiscalizador. Este documento no certifica que la aplicación cumpla estos requisitos."],
+      ["Ley N° 19.628 y Ley N° 21.719 (protección de datos personales)", "La Ley N° 19.628 rige hoy: el tratamiento requiere autorización legal o consentimiento expreso del titular, se debe informar su propósito y su posible comunicación, y los datos se usan solo para esos fines (arts. 4 y 9); los datos sensibles, como la salud, solo se tratan en los casos del art. 10; quien los guarda debe cuidarlos con la debida diligencia (art. 11); y el titular puede pedir acceso, modificación y eliminación de sus datos (art. 12). La Ley N° 21.719 entra en vigencia el 15-10-2027 y la modifica (Ley N° 21.855, art. único N° 2, D.O. 23-11-2026)."],
+      ["Dirección del Trabajo, Ord. N° 754 (19-11-2025)", "Ord. N° 754 (19-11-2025): no hay inconveniente jurídico para crear, firmar y gestionar electrónicamente la documentación de seguridad y salud en el trabajo, como EPP, Derecho a Saber, capacitaciones y charlas. Excepción: las actividades que requieren comparecencia personal del trabajador deben hacerse en forma presencial; la firma electrónica no las reemplaza. En esta aplicación todas las firmas se trazan en forma presencial."]
     ];
     const RESGUARDOS_APP = [
-      "Cada firma se traza en la pantalla en el momento, en presencia de quien registra. La aplicación no guarda firmas para reutilizarlas.",
-      "Cada PDF lleva un folio único y su huella digital (SHA-256). El Historial permite verificar si un documento es el original o si fue modificado.",
-      "Una corrección nunca sobrescribe: genera un documento nuevo con su propio folio, que indica a qué folio corrige; el original se conserva marcado como reemplazado.",
-      "Una bitácora de auditoría, con huellas encadenadas, registra la generación, corrección y borrado de documentos (con su motivo), los respaldos, las restauraciones y los traspasos.",
-      "El pie de cada documento indica la forma de firma y la versión del formato y de la aplicación con que se generó.",
-      "Los registros indican su fecha y hora de emisión. Las fotografías del check list y de los hallazgos quedan incorporadas al documento.",
-      "Copia automática en el Google Drive de la empresa y respaldo mensual con todos los documentos. Los respaldos completos se cifran con contraseña (AES-256).",
-      "Los documentos se pueden imprimir, compartir y entregar en copia a la persona trabajadora o al fiscalizador cuando lo soliciten.",
-      "Cada persona trabajadora firma una constancia de aceptación expresa del registro electrónico (Dictamen DT N° 0789/015), que además le informa el tratamiento de sus datos personales."
+      "Las firmas de las personas trabajadoras se trazan en la pantalla al momento del registro. Las firmas del informe mensual (residente, representante legal y experto) se guardan en el equipo y se vuelven a usar en los próximos informes.",
+      "Los PDF llevan folio y huella digital (SHA-256). Si no se puede sellar, el documento no se guarda en el Historial y se ofrece una copia marcada SIN_FOLIO. El Historial permite comparar la huella del archivo con la registrada.",
+      "Una corrección no sobrescribe: genera un documento nuevo con su propio folio, que indica a qué folio corrige; el original queda marcado como reemplazado en el equipo donde se hizo.",
+      "Una bitácora registra la generación, corrección y borrado de documentos, y los respaldos. Cada anotación lleva la huella de la anterior, lo que permite notar cambios hechos sin recalcular la cadena. La bitácora es de cada equipo, se borra con «Empezar de cero», y quien tenga acceso a la base puede recalcular la cadena: no es una prueba externa.",
+      "El pie de cada documento indica la versión del formato y de la aplicación. La forma de firma que muestra depende del tipo de documento: no comprueba cómo se firmó.",
+      "Los registros indican su fecha de emisión. Las fotos de hallazgos se incorporan al PDF solo cuando se genera ese documento; desde otro equipo pueden aparecer como «Sin foto».",
+      "Si la aplicación tiene una cuenta de Google Drive configurada y el permiso vigente, cada documento se sube a esa cuenta al generarse. Esa cuenta es la que conecta la persona que usa la app. El respaldo mensual se hace a mano. Algunos registros, como las entregas de EPP y las fotos de hallazgos, no tienen copia completa automática.",
+      "Los respaldos se cifran con contraseña (AES-256) solo si se define una contraseña; si no, quedan sin cifrar.",
+      "Los documentos se pueden imprimir y compartir. La aplicación no controla a quién se comparte un PDF.",
+      "La constancia de aceptación del registro electrónico la firma cada persona trabajadora. Hoy la aplicación no exige esa constancia antes de generar documentos."
     ];
     const FUENTES_RESPALDO = [
       "Ley 19.799: bcn.cl/leychile/navegar?idNorma=196640",
@@ -5362,7 +5362,8 @@
 
     async function crearPDF_RespaldoNormativo() {
       const c = await nuevoPDFSimple("RESPALDO NORMATIVO DE LOS REGISTROS ELECTRÓNICOS", `Anexo complementario · ${LINEA_EMPLEADOR || EMPRESA.nombre || ""} · Emitido el ${fechaCLde(hoyISO())}`);
-      c.parrafo(`Este anexo resume las normas que respaldan que los registros de seguridad y salud en el trabajo de ${EMPRESA.nombre || "la empresa"} (charlas y ART, IRL, entregas de EPP, check list, hallazgos e informes) se confeccionen, firmen y guarden en formato electrónico, con firma electrónica simple trazada en pantalla y respaldo fotográfico, mediante la aplicación Prevención en Terreno.`);
+      c.parrafo("Documento informativo: describe las normas y lo que hace la app; no certifica cumplimiento.", { f: c.fB, tam: 9 });
+      c.parrafo(`Este anexo resume las normas relacionadas con los registros de seguridad y salud en el trabajo de ${EMPRESA.nombre || "la empresa"} (charlas y ART, IRL, entregas de EPP, check list, hallazgos e informes) que la aplicación Prevención en Terreno confecciona, firma y guarda en formato electrónico, con firma electrónica simple trazada en pantalla.`);
       c.titulo("1. Marco normativo");
       for (const [n, t] of NORMAS_RESPALDO) { c.parrafo(n, { f: c.fB, tam: 9.5 }); c.parrafo(t, { sangria: 10, tam: 9 }); }
       c.titulo("2. Cómo se resguarda cada registro");
@@ -5377,7 +5378,7 @@
       c.titulo("4. Fuentes (textos oficiales)");
       FUENTES_RESPALDO.forEach(t => c.parrafo(t, { vineta: "•", tam: 8.5, color: c.GRIS }));
       c.y -= 6;
-      c.parrafo("Documento informativo preparado a partir de los textos oficiales vigentes al 15-11-2026. No reemplaza la asesoría legal ni el criterio del organismo fiscalizador.", { tam: 8, color: c.GRIS });
+      c.parrafo("Documento informativo. Textos revisados el 27-11-2026 en bcn.cl y dt.gob.cl. No reemplaza la asesoría legal ni el criterio del organismo fiscalizador.", { tam: 8, color: c.GRIS });
       c.pie();
       return await c.doc.save();
     }
@@ -5394,11 +5395,10 @@
       "Bases legales de la firma electrónica:",
       "• Ley N° 19.799: reconoce el documento electrónico y la firma electrónica simple (art. 2, letras d y f); los actos firmados electrónicamente son válidos y producen los mismos efectos que los escritos en papel (art. 3); y los documentos electrónicos pueden presentarse en juicio (art. 5).",
       "• D.S. N° 44 de 2024, del Ministerio del Trabajo y Previsión Social: la empresa debe informar a cada persona trabajadora los riesgos de sus labores (art. 15) y registrar y respaldar esa información, preferentemente en formato electrónico (art. 72).",
-      "• Dirección del Trabajo: para los documentos laborales basta una firma electrónica simple (Ord. N° 477, de 2017), con el consentimiento expreso de la persona trabajadora (Dictamen N° 0789/015, de 2015).",
-      "• Código del Trabajo, art. 456: en un juicio, el tribunal aprecia estas pruebas conforme a las reglas de la sana crítica.",
-      "Puedo revocar este consentimiento y pedir firmar en papel en cualquier momento."].join("\n");
+      "• Dirección del Trabajo: para los documentos laborales basta una firma electrónica simple (Ord. N° 477, de 2017). El Dictamen N° 0789/015 (2015) pide que la persona trabajadora acepte expresamente el registro electrónico, en el contrato de trabajo o en un anexo.",
+      "Puedo revocar este consentimiento por escrito y pedir que mis documentos se hagan en papel (Ley N° 19.628, art. 4; Dictamen 789/15)."].join("\n");
     // Información sobre el tratamiento de datos personales (Ley 19.628 y Ley 21.719)
-    const textoDatosPersonales = empresa => `Tratamiento de datos personales: ${empresa} trata mis datos (nombre, RUT, cargo, firma, fotografías y, cuando corresponda, información de accidentes) solo para cumplir sus obligaciones de seguridad y salud en el trabajo (Ley N° 16.744 y D.S. N° 44). Se guardan en el teléfono del prevencionista y en el Google Drive de la empresa, y se entregan solo al mandante, al organismo administrador o a la autoridad cuando corresponda o lo exijan. Puedo pedir acceso, corrección o eliminación de mis datos cuando proceda, ${EMPRESA.contactoDatos ? "escribiendo a " + EMPRESA.contactoDatos : "solicitándolo al encargado de Prevención de Riesgos de la empresa"}.`;
+    const textoDatosPersonales = empresa => `Tratamiento de datos personales: ${empresa} trata mis datos (nombre, RUT, cargo, firma, fotografías y, cuando corresponda, información de accidentes) para cumplir sus obligaciones de seguridad y salud en el trabajo (Ley N° 16.744 y D.S. N° 44). Los datos se guardan en los equipos que usa el prevencionista y en la cuenta de Google Drive configurada en la aplicación, que puede ser una cuenta personal del prevencionista. Se comunican al mandante, al organismo administrador o a la autoridad cuando la ley lo exige. Estos datos no se publican. Puedo pedir acceso, modificación y eliminación de mis datos (Ley N° 19.628, art. 12), ${EMPRESA.contactoDatos ? "escribiendo a " + EMPRESA.contactoDatos : "solicitándolo al encargado de Prevención de Riesgos de la empresa"}.`;
     let consIniciado = false;
     function pintarConsentimientos() {
       const sel = document.getElementById("consTrab");
@@ -5438,7 +5438,7 @@
       c.parrafo(textoConsentimiento(d.p, EMPRESA.nombre || "la empresa"), { tam: 10 });
       c.parrafo(textoBasesLegales, { tam: 9.5 });
       c.parrafo(textoDatosPersonales(EMPRESA.nombre || "la empresa"), { tam: 9.5 });
-      c.parrafo("Respaldo: Ley N° 19.799, arts. 2 (letras d y f), 3 y 5; D.S. N° 44 de 2024, arts. 15 y 72; Código del Trabajo, art. 456; Dirección del Trabajo, Dictamen N° 0789/015, Ord. N° 477 y Ord. N° 754 de 2025; Ley N° 19.628 y Ley N° 21.719 (protección de datos personales).", { tam: 8, color: c.GRIS });
+      c.parrafo("Respaldo: Ley N° 19.799, arts. 2 (letras d y f), 3 y 5; D.S. N° 44 de 2024, arts. 15 y 72; Dictamen N° 0789/015, Ord. N° 477 y Ord. N° 754 de 2025; Ley N° 19.628 y Ley N° 21.719 (protección de datos personales).", { tam: 8, color: c.GRIS });
       c.espacio(140); c.y -= 10;
       const w = (c.ANCHO - 20) / 2;
       const firmas = [[d.firmaT, d.p.nombre, "Persona trabajadora"], [d.firmaP, d.prev, "Registra (Prevención de Riesgos)"]];
