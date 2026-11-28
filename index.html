@@ -864,7 +864,7 @@
 
           <!-- Se ve cuando todavía NO hay listado guardado en el celular -->
           <div id="sinListado" class="cargar-listado">
-            <p><b>Carga el listado de personal</b> (el Excel de la obra). Se guarda en este equipo y, si Google Drive está conectado, se sube a Google Drive, desde donde pasa a tus otros equipos.</p>
+            <p><b>Carga el listado de personal</b> (el Excel de la obra). Se guarda en este equipo y, si Google Drive está conectado, se sube sin cifrar a tu Drive, desde donde pasa a tus otros equipos. Solo el respaldo puede cifrarse con contraseña.</p>
             <label class="btn btn-secundario" style="margin:0">📂 Elegir archivo Excel
               <input type="file" accept=".xls,.xlsx,.csv" onchange="cargarListado(this)" hidden>
             </label>
@@ -1319,7 +1319,7 @@
         </div>
         <details class="exportar" id="empAccCaja">
           <summary>🚑 Datos para los informes de accidentes</summary>
-          <p class="ayuda">Van en el informe flash y en la investigación. Se guardan en la configuración de la app y, si Google Drive está conectado, pasan a tus otros equipos con la sincronización.</p>
+          <p class="ayuda">Van en el informe flash y en la investigación. Se guardan en la configuración de la app y, si Google Drive está conectado, se suben sin cifrar a tu Drive y pasan a tus otros equipos con la sincronización. Solo el respaldo puede cifrarse con contraseña.</p>
           <div class="dos-col">
             <div><label>Representante legal</label><input type="text" id="empRep"></div>
             <div><label>RUT del representante</label><input type="text" id="empRepRut" onchange="this.value = formatearRut(this.value)"></div>
@@ -1429,7 +1429,7 @@
 
       <div class="tarjeta">
         <h2>📊 Matriz de riesgos (IPER)</h2>
-        <p class="ayuda">Carga el Excel de tu matriz (IPER). El 💡 de cada ART te sugiere primero los peligros, riesgos y medidas de TU matriz para ese puesto, y puedes consultarla en terreno sin internet. Queda guardada en este equipo y, si Google Drive está conectado, se sube a Google Drive; el respaldo puede ir cifrado o sin cifrar. Para cambiarla, edítala en el Excel y vuelve a cargarla.</p>
+        <p class="ayuda">Carga el Excel de tu matriz (IPER). El 💡 de cada ART te sugiere primero los peligros, riesgos y medidas de TU matriz para ese puesto, y puedes consultarla en terreno sin internet. Queda guardada en este equipo y, si Google Drive está conectado, se sube sin cifrar a tu Drive. Solo el respaldo puede cifrarse con contraseña. Para cambiarla, edítala en el Excel y vuelve a cargarla.</p>
         <p class="mensaje" id="mzEstado"></p>
         <label class="btn btn-secundario" style="margin:0">📥 Cargar la matriz (Excel)
           <input type="file" accept=".xlsx,.xls" onchange="cargarMatrizExcel(this)" hidden></label>
@@ -5282,12 +5282,12 @@
     ];
     const RESGUARDOS_APP = [
       "Las firmas de las personas trabajadoras se trazan en la pantalla al momento del registro. Las firmas del informe mensual (residente, representante legal y experto) se guardan en el equipo y se vuelven a usar en los próximos informes.",
-      "Los PDF llevan folio y huella digital (SHA-256). Si no se puede sellar, el documento no se guarda en el Historial y se ofrece una copia marcada SIN_FOLIO. El Historial permite comparar la huella del archivo con la registrada.",
+      "Los documentos que quedan en el Historial llevan folio y huella digital (SHA-256). Si no se puede sellar, el documento no se guarda en el Historial y se ofrece una copia marcada SIN_FOLIO. El Historial permite comparar la huella del archivo con la registrada. El anexo normativo, la bitácora en PDF y las copias parciales de EPP no llevan folio.",
       "Una corrección no sobrescribe: genera un documento nuevo con su propio folio, que indica a qué folio corrige; el original queda marcado como reemplazado en el equipo donde se hizo.",
       "Una bitácora registra la generación, corrección y borrado de documentos, y los respaldos. Cada anotación lleva la huella de la anterior, lo que permite notar cambios hechos sin recalcular la cadena. La bitácora es de cada equipo, se borra con «Empezar de cero», y quien tenga acceso a la base puede recalcular la cadena: no es una prueba externa.",
       "El pie de cada documento indica la versión del formato y de la aplicación. La forma de firma que muestra depende del tipo de documento: no comprueba cómo se firmó.",
       "Los registros indican su fecha de emisión. Las fotos de hallazgos se incorporan al PDF solo cuando se genera ese documento; desde otro equipo pueden aparecer como «Sin foto».",
-      "Si la aplicación tiene una cuenta de Google Drive configurada y el permiso vigente, cada documento se sube a esa cuenta al generarse. Esa cuenta es la que conecta la persona que usa la app. El respaldo mensual se hace a mano. Algunos registros, como las entregas de EPP y las fotos de hallazgos, no tienen copia completa automática.",
+      "Si la aplicación tiene una cuenta de Google Drive configurada y el permiso vigente, cada documento se sube a esa cuenta al generarse o más tarde, cuando la app sincroniza. Esa cuenta es la que conecta la persona que usa la app. El respaldo mensual se hace a mano. Algunos registros, como las entregas de EPP y las fotos de hallazgos, no tienen copia completa automática.",
       "Los respaldos se cifran con contraseña (AES-256) solo si se define una contraseña; si no, quedan sin cifrar.",
       "Los documentos se pueden imprimir y compartir. La aplicación no controla a quién se comparte un PDF.",
       "La constancia de aceptación del registro electrónico la firma cada persona trabajadora. Hoy la aplicación no exige esa constancia antes de generar documentos."
@@ -5295,7 +5295,9 @@
     const FUENTES_RESPALDO = [
       "Ley 19.799: bcn.cl/leychile/navegar?idNorma=196640",
       "D.S. 44 de 2024: bcn.cl/leychile/navegar?idNorma=1205298",
-      "Código del Trabajo: bcn.cl/leychile/navegar?idNorma=207436",
+      "D.S. 101 de 1968: bcn.cl/leychile/navegar?idNorma=9231",
+      "Ley 19.628: bcn.cl/leychile/navegar?idNorma=141599",
+      "Ley 21.719 (su vigencia fue postergada por la Ley 21.855): bcn.cl/leychile/navegar?idNorma=1209272",
       "Dirección del Trabajo, Ord. 477: dt.gob.cl/legislacion/1624/w3-article-111073.html",
       "Dirección del Trabajo, Dictamen 0789/015: dt.gob.cl/legislacion/1624/w3-article-105114.html",
       "Dirección del Trabajo, Ord. 754/2025: dt.gob.cl/legislacion/1624/w3-article-128569.html"
