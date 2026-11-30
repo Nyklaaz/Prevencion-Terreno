@@ -4084,7 +4084,7 @@
     // Documentos que se firman en el momento, delante de quien registra (el informe reutiliza firmas: no va)
     const FIRMA_PRESENCIAL = ["charla", "irl", "check", "epp", "consentimiento", "documento", "accidente", "relevo"];
     // La versión es la de ESTA página (no la de las copias guardadas, que pueden convivir). Cambiarla junto con VERSION en sw.js.
-    const VERSION_APP = "2026-11-27a";
+    const VERSION_APP = "2026-11-29a";
     const versionApp = async () => VERSION_APP;
     // Estampa el folio al pie de cada página y cambia pdf.bytes por la versión sellada.
     // Si no puede poner folio y huella, avisa y LANZA error: nunca se guarda un documento sin ellos.
@@ -4198,7 +4198,7 @@
           ${r.reemplazadoPor ? `<div class="hist-reemplazado">🔁 Reemplazado por el folio ${html(r.reemplazadoPor)} (se conserva como respaldo)</div>` : ""}
           ${r.reemplaza ? `<div class="hist-corrige">✏️ Corrige al folio ${html(r.reemplaza)}</div>` : ""}
           ${dupInfo.get(r.folio) ? `<div class="hist-reemplazado" style="color:#b8102a">⚠️ Posible duplicado: también se hizo en ${etiquetaDup(dupInfo.get(r.folio))}. <button type="button" class="btn btn-secundario" style="margin:6px 0 0;min-height:36px" onclick="dupDejar('${html(r.folio)}')">Dejar ambos</button></div>` : ""}
-          <div class="det">${html(r.detalle)}<br>Generado: ${new Date(r.creado).toLocaleString("es-CL")}${r.folio ? " · Folio " + html(r.folio) : ""}${r.drive ? " · ☁️ En Drive" : driveConfigurado() ? " · ☁️ Pendiente" : ""}</div>
+          <div class="det">${html(r.detalle)}<br>Generado: ${new Date(r.creado).toLocaleString("es-CL")}${r.folio ? " · Folio " + html(r.folio) : ""}${driveOtraCuenta(r) ? ` · ☁️ En Drive de otra cuenta <button type="button" class="btn btn-secundario" style="margin:6px 0 0;min-height:36px" onclick="subirAEstaCuenta(${+r.id})">☁️ Subir a esta cuenta</button>` : r.drive ? " · ☁️ En Drive" : driveConfigurado() ? " · ☁️ Pendiente" : ""}</div>
           <div class="botones">
             <button class="btn btn-principal" onclick="compartirHist(${+r.id})">📤 Compartir</button>
             <button class="btn btn-secundario" onclick="guardarHist(${+r.id})">💾 Guardar</button>
@@ -5525,7 +5525,9 @@
       sessionStorage.removeItem("pt_drive_estado");
       if (!esperado || p.get("state") !== esperado) return;   // no lo pedimos nosotros: se ignora
       const eraSilencioso = sessionStorage.getItem("pt_drive_silencioso") === "1"; sessionStorage.removeItem("pt_drive_silencioso");
-      if (p.get("access_token")) { sessionStorage.setItem("pt_drive_token", JSON.stringify({ token: p.get("access_token"), vence: Date.now() + (+p.get("expires_in") || 3600) * 1000 })); sessionStorage.removeItem("pt_drive_requiere"); try { localStorage.setItem("pt_drive_fallos", "0"); } catch {} }
+      if (p.get("access_token")) { sessionStorage.setItem("pt_drive_token", JSON.stringify({ token: p.get("access_token"), vence: Date.now() + (+p.get("expires_in") || 3600) * 1000 })); sessionStorage.removeItem("pt_drive_requiere"); try { localStorage.setItem("pt_drive_fallos", "0"); } catch {}
+        if (!eraSilencioso) guardar("pt_drive_hint", "");   // con pantalla se pudo elegir OTRA cuenta: se vuelve a leer cuál es (B3)
+      }
       else if (eraSilencioso) { sessionStorage.setItem("pt_drive_requiere", "1"); try { localStorage.setItem("pt_drive_fallo", String(Date.now())); localStorage.setItem("pt_drive_fallos", String((+JSON.parse(localStorage.getItem("pt_drive_fallos") || "0") || 0) + 1)); } catch {} }   // Google pidió pantalla: ahí sí hace falta que toque el aviso
       else sessionStorage.setItem("pt_drive_error", String(p.get("error") || "error").slice(0, 60));
       const volver = sessionStorage.getItem("pt_drive_volver"); sessionStorage.removeItem("pt_drive_volver");
@@ -5644,14 +5646,16 @@
       subiendoDrive = true;
       let n = 0, error = "";
       try {
+        if (!leerGuardado("pt_drive_hint", "")) await pedirCuentaDrive();   // B3: cada PDF anota en qué cuenta quedó
         do {
           otraVueltaDrive = false;
+          const cuenta = leerGuardado("pt_drive_hint", "");
           for (const r of (await todosLosRegistros()).filter(r => !r.drive)) {
           try {
             const id = await subirArchivoDrive(r.nombreArchivo || "registro.pdf", new Uint8Array(r.pdf), r.mime || "application/pdf", rutaDrive(r), r.driveAnterior);
             // Solo se marca si el registro no cambió mientras subía (si se volvió a generar, el nuevo sube en la próxima vuelta)
             const actual = await operacionBD("readonly", s => s.get(r.id));
-            if (actual && actual.creado === r.creado) { const { driveAnterior, ...resto } = actual; await operacionBD("readwrite", s => s.put({ ...resto, drive: id })); n++; try { docsIndiceDrive(actual.folio, id); } catch {} }
+            if (actual && actual.creado === r.creado) { const { driveAnterior, driveCuenta: _cuentaVieja, ...resto } = actual; await operacionBD("readwrite", s => s.put({ ...resto, drive: id, ...(cuenta ? { driveCuenta: cuenta } : {}) })); n++; try { docsIndiceDrive(actual.folio, id); } catch {} }
           } catch (e) { error = e.message; if (e.sinPermiso) { otraVueltaDrive = false; break; } }
           }
           if (driveToken()) for (const k of await colaDrive()) {
@@ -5672,13 +5676,26 @@
       publicarIndiceBib();   // el índice de la biblioteca sigue a lo que ya subió
       if (document.getElementById("historial").classList.contains("activa")) pintarHistorial();
     }
+    // B3: el PDF subió con OTRA cuenta de Google que la conectada ahora. Sin cuenta anotada (PDF antiguos) o sin saber la actual: no se puede saber, no se alarma.
+    function driveOtraCuenta(r) {
+      const actual = leerGuardado("pt_drive_hint", "");
+      return !!(r && r.drive && r.driveCuenta && actual && r.driveCuenta !== actual);
+    }
+    async function subirAEstaCuenta(id) {
+      const r = await operacionBD("readonly", s => s.get(id));
+      if (!r || !driveOtraCuenta(r)) { pintarHistorial(); return; }
+      const { drive, driveAnterior, driveCuenta, ...resto } = r;   // el id viejo es de la otra cuenta: se sube como archivo nuevo
+      await operacionBD("readwrite", s => s.put(resto));
+      pintarHistorial();
+      subirPendientesDrive(true);
+    }
     // Lo que todavía solo existe en este equipo: PDF del Historial sin id de Drive + archivos en la cola de subida.
     // paraBorrar = lo que importa antes de Empezar de cero: no cuenta lo ya bajado en un zip ni los zips de respaldo que están en cola (ya los tiene la persona).
     async function pendientesDrive(paraBorrar = false) {
       const hechos = leerGuardado("pt_respaldoMes", {});
-      const sin = (await todosLosRegistros()).filter(r => !r.drive && !(paraBorrar && yaRespaldado(r, hechos)));
+      const sin = (await todosLosRegistros()).filter(r => (!r.drive || (paraBorrar && driveOtraCuenta(r))) && !(paraBorrar && yaRespaldado(r, hechos)));
       let cola = await colaDrive();
-      if (paraBorrar) cola = cola.filter(k => !String(k).startsWith("cola:respaldo-mes:"));
+      if (paraBorrar) cola = cola.filter(k => !String(k).startsWith("cola:respaldo-mes:") && !String(k).startsWith("cola:respaldo-json:"));
       let viejo = Math.min(Infinity, ...sin.map(r => r.creado || Date.now()));
       for (const k of cola.slice(0, 50)) { try { const it = await bdAvisos("readonly", st => st.get(k)); if (it && it.t) viejo = Math.min(viejo, Math.floor(it.t)); } catch {} }
       return { sin, cola, total: sin.length + cola.length, viejo: viejo === Infinity ? 0 : viejo };
@@ -5706,25 +5723,50 @@
       alert(q.total ? `Quedan ${q.total} sin subir (${leerGuardado("pt_drive_fallos", 0) ? "" : "probablemente mala señal o un error de Drive; "}se reintenta solo). Siguen guardados en este equipo.` : "✅ Todo quedó en tu Google Drive.");
     }
     // Empezar de cero protegido: no deja continuar con documentos que solo existen en este equipo
+    /* B1: además de los PDF, Empezar de cero borra las entregas de EPP (con sus firmas) y las fotos de hallazgos (no viajan a otros equipos).
+       Entrega a salvo: su mes ya fue a un zip después de crearla, o un respaldo completo de ESTE equipo es posterior, o su Hoja de cargos está en Drive.
+       Foto a salvo: su clave fue en un respaldo completo de este equipo (pt_fotos_resp) o llegó desde un respaldo. */
+    async function pendientesCero() {
+      const p = await pendientesDrive(true);
+      const hechos = leerGuardado("pt_respaldoMes", {}), completo = +leerGuardado("pt_resp_completo", 0) || 0;
+      const hojasDrive = new Set();
+      for (const r of await todosLosRegistros()) if (r.tipo === "epp" && r.drive && vigente(r)) String(r.contenido || "").split(",").forEach(c => c && hojasDrive.add(c));
+      const epp = (await entregasEPP()).filter(e => { const k = e.fecha.slice(0, 7); return !((hechos[k] && e.creado <= hechos[k]) || e.creado <= completo || hojasDrive.has(String(e.creado))); });
+      let fotos = [];
+      try { const ok = new Set(leerGuardado("pt_fotos_resp", [])); fotos = (await bdFotos("readonly", s => s.getAllKeys())).filter(c => !ok.has(c)); } catch {}
+      return { ...p, epp, fotos, total: p.total + epp.length + fotos.length };
+    }
     async function mostrarBloqueoCero() {
       const caja = document.getElementById("ceroBloqueo"); if (!caja) return false;
-      const p = await pendientesDrive(true);
+      const p = await pendientesCero();
       if (!p.total) { caja.innerHTML = ""; return false; }
-      caja.innerHTML = `<div class="inf-panel"><b>⛔ No puedes empezar de cero todavía.</b><br>Hay ${p.total} documento(s) (${p.sin.length} del Historial${p.cola.length ? ", " + p.cola.length + " en la cola de subida" : ""}) que solo existen en este equipo: no están en tu Drive ni en un respaldo. Si borras, se pierden.
+      const partes = [p.sin.length ? p.sin.length + " del Historial" : "", p.cola.length ? p.cola.length + " en la cola de subida" : "", p.epp.length ? p.epp.length + " entrega(s) de EPP" : "", p.fotos.length ? p.fotos.length + " foto(s) de hallazgos" : ""].filter(Boolean).join(" · ");
+      caja.innerHTML = `<div class="inf-panel"><b>⛔ No puedes empezar de cero todavía.</b><br>Hay ${p.total} registro(s) (${partes}) que solo existen en este equipo: no están en tu Drive ni en un respaldo. Si borras, se pierden.${p.fotos.length ? "<br>Las fotos de hallazgos no suben a Drive: se ponen a salvo con 💾 Sacar respaldo." : ""}
         <div class="dos-col" style="margin-top:8px"><button type="button" class="btn btn-principal" onclick="subirAntesDeBorrar()">☁️ Subir ahora</button><button type="button" class="btn btn-secundario" onclick="respaldoAntesDeBorrar()">💾 Sacar respaldo</button></div></div>`;
       return true;
     }
     async function subirAntesDeBorrar() {
       if (!driveConfigurado() || !driveToken()) { document.getElementById("msjCero").textContent = "Para subir necesitas Google Drive conectado: se abrirá Google para reconectar."; if (driveConfigurado()) conectarDrive(); else mostrar("empresa"); return; }
-      document.getElementById("msjCero").textContent = "Subiendo a tu Drive…";
+      const msj = document.getElementById("msjCero");
+      msj.textContent = "Subiendo a tu Drive…";
+      // Las entregas de EPP suben como Hoja de cargos: se arman antes de subir
+      for (const k of [...new Set((await pendientesCero()).epp.map(e => e.fecha.slice(0, 7)))].sort()) { try { await generarHojasEPPMes(k); } catch (e) { msj.textContent = textoError("No se pudieron armar las hojas de EPP: ", e); return; } }
       await subirPendientesDrive(true);
-      document.getElementById("msjCero").textContent = (await mostrarBloqueoCero()) ? "Aún quedan documentos sin subir." : "✅ Todo está a salvo. Ya puedes escribir BORRAR y continuar.";
+      for (let i = 0; i < 300 && subiendoDrive; i++) await new Promise(r => setTimeout(r, 100));   // si ya había una subida en curso, se espera a que termine (máx. 30 s)
+      const bloqueado = await mostrarBloqueoCero(), q = bloqueado ? await pendientesCero() : null;
+      msj.textContent = !bloqueado ? "✅ Todo está a salvo. Ya puedes escribir BORRAR y continuar."
+        : q.fotos.length && q.total === q.fotos.length ? "Lo de Drive ya subió. Quedan fotos de hallazgos: usa 💾 Sacar respaldo." : "Aún quedan documentos sin subir.";
     }
     async function respaldoAntesDeBorrar() {
-      const hechos = leerGuardado("pt_respaldoMes", {});
-      const meses = [...new Set((await todosLosRegistros()).filter(r => !r.drive && !yaRespaldado(r, hechos)).map(mesDeRegistro))].sort();
+      const hechos = leerGuardado("pt_respaldoMes", {}), p = await pendientesCero();
+      const meses = [...new Set([...(await todosLosRegistros()).filter(r => !r.drive && !yaRespaldado(r, hechos)).map(mesDeRegistro), ...p.epp.map(e => e.fecha.slice(0, 7))])].sort();
       for (const k of meses) if (!(await descargarRespaldoMes(k))) break;
-      document.getElementById("msjCero").textContent = (await mostrarBloqueoCero()) ? "Aún quedan documentos sin respaldar." : "✅ Respaldo hecho. Ya puedes escribir BORRAR y continuar.";
+      // Lo que el zip del mes no lleva (fotos de hallazgos) va en un respaldo completo
+      const q = await pendientesCero(), m = document.getElementById("msjCero");
+      m.textContent = "";
+      if (q.fotos.length || q.epp.length) await guardarRespaldo("msjCero");   // si falla o se cancela, su mensaje queda a la vista
+      if (await mostrarBloqueoCero()) m.textContent = (m.textContent && !/^✅/.test(m.textContent) ? m.textContent + " " : "") + "Aún quedan documentos sin respaldar.";
+      else m.textContent = "✅ Respaldo hecho. Ya puedes escribir BORRAR y continuar.";
     }
     async function pintarDrive(subidos = 0, error = "") {
       pintarNube();
@@ -6370,10 +6412,12 @@
           registros: regs.map(({ id, pdf, ...resto }) => ({ ...resto, pdf: bytesAB64(new Uint8Array(pdf)) }))
         };
         if (PAQUETE_PROPIO) { try { const irl = await bdPaquete("readonly", s => s.get("irl")); if (irl) datos.paqueteIRL = irl; } catch {} }
+        let clavesFotos = [];
         try {
           const claves = await bdFotos("readonly", s => s.getAllKeys()), valores = await bdFotos("readonly", s => s.getAll());
-          if (claves.length) datos.fotosHallazgos = claves.map((c, i) => [c, valores[i]]);
+          if (claves.length) { datos.fotosHallazgos = claves.map((c, i) => [c, valores[i]]); clavesFotos = claves.filter(c => typeof c === "string"); }
         } catch {}
+        const momentoRespaldo = Date.now();   // lo que existe hasta aquí va en este respaldo
         const epp = await entregasEPP();   // entregas de EPP con sus firmas (sin el número interno)
         if (epp.length) datos.entregasEPP = epp.map(({ id, ...resto }) => resto);
         const bit = await leerBitacora(); if (bit.length) datos.bitacora = bit;
@@ -6385,6 +6429,9 @@
         descargarArchivo(bytesRespaldo, nombre, mime);
         alDrive(nombre, bytesRespaldo, mime, [DRIVE_RAIZ, "Respaldos"], "respaldo-json:" + hoy);
         guardar("pt_inf_ultimoRespaldo", Date.now());
+        // Para Empezar de cero (B1): de este equipo, no viajan en el respaldo
+        guardar("pt_resp_completo", momentoRespaldo);
+        guardar("pt_fotos_resp", [...new Set([...leerGuardado("pt_fotos_resp", []), ...clavesFotos])]);
         bitacora("Respaldo completo", { det: `${nombre} · ${regs.length} archivos${clave ? " · cifrado" : " · SIN cifrar"}` });
         aviso.textContent = `✅ Respaldo guardado (${nombre}, ${regs.length} archivos)${clave ? ", cifrado con tu contraseña" : ""}. Guárdalo en un pendrive o mándatelo al correo.` + (clave ? "" : " ⚠️ Va SIN cifrar: define una contraseña en Empresa y formatos → Respaldo cifrado.");
       } catch (e) { aviso.textContent = e.cancelado ? e.message : textoError("No se pudo armar el respaldo: ", e); }
@@ -6404,13 +6451,17 @@
         }
         const d = JSON.parse(new TextDecoder().decode(bytes));
         if (d.app !== "prevencion-terreno" || d.tipo !== "respaldo") { aviso.textContent = "Ese archivo no es un respaldo de la app."; return; }
-        if (!confirm(`¿Restaurar el respaldo del ${new Date(d.creado).toLocaleString("es-CL")}? Reemplaza los datos de este equipo (los PDF que ya están no se duplican).`)) return;
+        const fechaRes = new Date(d.creado).toLocaleString("es-CL");
+        if (!confirm(`¿Restaurar el respaldo del ${fechaRes}? Reemplaza los datos de este equipo (los PDF que ya están no se duplican).\n\nLo que está en tu Google Drive le gana al respaldo. Lo que hiciste en este equipo después del ${fechaRes} y que no subió a Drive se pierde.`)) return;
+        guardar("pt_ls_restaurado", 1);   // al abrir: las listas restauradas se toman como "ya vistas" (no le ganan a Drive ni reviven bajas)
         infBloqueado = true;
         // Solo se restauran las claves de la app y las fotos que son imágenes de verdad
         Object.entries(d.almacen || {}).forEach(([c, v]) => { if (CLAVES_RESPALDO.includes(c) && typeof v === "string") try { localStorage.setItem(c, v); } catch {} });
         marcarCfgRestaurada();   // un respaldo viejo no debe ganarle a la configuración que ya está en Drive
         if (d.paqueteIRL) { try { await bdPaquete("readwrite", s => s.put(d.paqueteIRL, "irl")); } catch {} }
-        for (const [c, v] of Array.isArray(d.fotosHallazgos) ? d.fotosHallazgos : []) { if (typeof c === "string" && esFotoSegura(v)) try { await bdFotos("readwrite", s => s.put(v, c)); } catch {} }
+        const fotosRes = [];
+        for (const [c, v] of Array.isArray(d.fotosHallazgos) ? d.fotosHallazgos : []) { if (typeof c === "string" && esFotoSegura(v)) try { await bdFotos("readwrite", s => s.put(v, c)); fotosRes.push(c); } catch {} }
+        if (fotosRes.length) guardar("pt_fotos_resp", [...new Set([...leerGuardado("pt_fotos_resp", []), ...fotosRes])]);   // ya están en ese archivo de respaldo
         // Entregas de EPP: solo las que tienen la forma correcta, sin duplicar las que ya están
         const eppYa = new Set((await entregasEPP()).map(e => `${e.rut}|${e.creado}`));
         for (const e of Array.isArray(d.entregasEPP) ? d.entregasEPP : []) {
@@ -11533,6 +11584,18 @@
       }
     };
     for (const d of Object.values(LS)) for (const c of d.claves) LS_CLAVES.add(c);
+    /* Respaldo restaurado (B2): lo que trajo el respaldo NO es un cambio hecho aquí. Cada registro queda como "ya visto, sin cambio local" (mod 0):
+       si Drive tiene otra versión gana Drive, una baja posterior se mantiene y lo que nadie quitó se conserva (sube). Se fuerza leer Drive. */
+    function marcarLsRestaurada() {
+      const meta = lsMeta();
+      for (const [n, dom] of Object.entries(LS)) {
+        const m = meta[n] || (meta[n] = { it: {}, bajas: {}, visto: "", bp: false });
+        for (const [id, it] of dom.leer()) { const h = huellaLs(it); m.it[id] = { h, ha: h, va: 0, ver: 0, mod: 0 }; }
+        m.visto = "";
+      }
+      guardar("pt_ls_meta", meta);
+    }
+    if (leerGuardado("pt_ls_restaurado", 0)) { try { marcarLsRestaurada(); } finally { guardar("pt_ls_restaurado", 0); } }
     // Hallazgos con foto: en qué equipo quedó (las fotos no viajan)
     const textoFotoAjena = (letra, extra) => `<p class="ayuda" style="margin:6px 0">📷 ${extra}Foto en el equipo ${EQUIPOS[letra] ? EQUIPOS[letra].replace(/^\S+\s/, "") + " (" + letra + ")" : "que creó el hallazgo"}: las fotos no se comparten entre equipos todavía.</p>`;
 
