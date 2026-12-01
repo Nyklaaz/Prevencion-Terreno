@@ -26,7 +26,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>APR</title>
+  <title>Atlas</title>
   <!-- Librería para crear el PDF, descargada desde unpkg (versión fija 1.17.1) -->
   <!-- App instalable: nombre, ícono y colores al agregarla a la pantalla de inicio -->
   <link rel="manifest" href="manifest.json">
@@ -36,7 +36,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <meta name="referrer" content="no-referrer">
   <link rel="apple-touch-icon" href="apr-icono-192.png">
-  <meta name="apple-mobile-web-app-title" content="APR">
+  <meta name="apple-mobile-web-app-title" content="Atlas">
   <!-- Librería para crear el PDF: ahora va en un archivo propio (pdf-lib.min.js), así funciona sin internet -->
   <script src="pdf-lib.min.js"></script>
   <!-- Plantillas Excel del informe mensual y del IFOS SAFI -->
@@ -636,7 +636,7 @@
   <header>
     <button class="volver" id="btnVolver" onclick="volverAtras()" style="visibility:hidden" aria-label="Volver">←</button>
     <img id="logoCabecera" class="logo" alt="Logo empresa">
-    <h1 id="titulo">APR</h1>
+    <h1 id="titulo">Atlas</h1>
     <span id="sinRed" class="sin-red" style="display:none">Sin conexión</span>
   </header>
 
@@ -644,7 +644,7 @@
     <!-- ========== MENÚ ========== -->
     <section id="menu" class="pantalla activa">
       <div class="tarjeta bienvenida" id="bienvenida" style="display:none">
-        <h2>Bienvenido/a a APR</h2>
+        <h2>Bienvenido/a a Atlas</h2>
         <p>Herramienta para prevencionistas: charla diaria y ART, IRL (DS 44), check list e informe mensual, sin papel y sin internet.</p>
         <p><b>Para empezar</b>, carga los datos de tu empresa y tus formatos.</p>
         <button class="btn btn-principal" onclick="mostrar('empresa')">Configurar mi empresa</button>
@@ -684,7 +684,7 @@
         <button type="button" class="aviso-programa" id="avisoPrograma" style="display:none" onclick="mostrar('calendario')"></button>
       </div>
       <p class="estado-offline" id="estadoOffline"></p>
-      <p class="ayuda" style="text-align:center;margin-top:18px;font-size:12px">APR · Prevención en Terreno · © 2026 ~JNLT · Uso exclusivo</p>
+      <p class="ayuda" style="text-align:center;margin-top:18px;font-size:12px">Atlas · Prevención en Terreno · © 2026 ~JNLT · Uso exclusivo</p>
     </section>
 
     <!-- ========== PERSONAS ========== -->
@@ -759,7 +759,7 @@
         </div>
       </div>
       <button class="menu-btn" onclick="mostrar('acerca')">
-        <span class="menu-ico"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span><span class="menu-txt">Acerca de<small>APR · versión y licencia</small></span><svg class="menu-flecha" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        <span class="menu-ico"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span><span class="menu-txt">Acerca de<small>Atlas · versión y licencia</small></span><svg class="menu-flecha" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
       </button>
     </section>
 
@@ -767,7 +767,8 @@
     <section id="acerca" class="pantalla">
       <div class="tarjeta" style="text-align:center">
         <img src="apr-bienvenida.jpg" alt="APR" style="width:min(60vw,200px);height:auto;border-radius:24px">
-        <h2 style="justify-content:center">APR — Prevención en Terreno</h2>
+        <h2 style="justify-content:center">Atlas – Prevención en Terreno</h2>
+        <p class="ayuda" style="text-align:center;font-style:italic">Atlas: el nombre viene de una IA que no alcanzó a nacer. Quedó el nombre; el trabajo sigue.</p>
         <p class="ayuda" id="acercaVersion"></p>
         <p class="ayuda">© 2026 ~JNLT · Uso exclusivo. Funciona sin internet y guarda todo en tu equipo; lo que subes a Google Drive va a tu propia cuenta.</p>
       </div>
@@ -2866,7 +2867,7 @@
       document.getElementById(id).classList.add("activa");
       document.getElementById("btnVolver").style.visibility = TABS.includes(id) ? "hidden" : "visible";
       marcarTab(id);
-      const titulos = { menu: "APR", personas: "Personas", gestion: "Gestión", ajustes: "Ajustes", acerca: "Acerca de", charla: "Charla diaria + ART", irl: "IRL – Información de Riesgos", historial: "Historial", chequeo: "Check list", informe: "Informe mensual", empresa: "Empresa y formatos", calendario: "Calendario y programa", hallazgos: "Hallazgos y acciones", vencimientos: "Vencimientos", epp: "Entrega de EPP", documentos: "Documentos", accidentes: "Accidente: informe flash", matriz: "Matriz de riesgos", personal: "Trabajadores", emergencia: "Emergencia en ruta", casi: "Casi accidentes y actos inseguros", criticos: "Puntos críticos por ruta y km", biblioteca: "Biblioteca de documentos", relevo: "Entrega al relevo" };
+      const titulos = { menu: "Atlas", personas: "Personas", gestion: "Gestión", ajustes: "Ajustes", acerca: "Acerca de", charla: "Charla diaria + ART", irl: "IRL – Información de Riesgos", historial: "Historial", chequeo: "Check list", informe: "Informe mensual", empresa: "Empresa y formatos", calendario: "Calendario y programa", hallazgos: "Hallazgos y acciones", vencimientos: "Vencimientos", epp: "Entrega de EPP", documentos: "Documentos", accidentes: "Accidente: informe flash", matriz: "Matriz de riesgos", personal: "Trabajadores", emergencia: "Emergencia en ruta", casi: "Casi accidentes y actos inseguros", criticos: "Puntos críticos por ruta y km", biblioteca: "Biblioteca de documentos", relevo: "Entrega al relevo" };
       if (id === "casi") iniciarCasi();
       if (id === "criticos") pintarCriticos();
       if (id === "biblioteca") iniciarBiblioteca();
@@ -3332,7 +3333,7 @@
 
       // Pie de página en todas las hojas
       const hojas = doc.getPages();
-      const generado = `Generado el ${new Date().toLocaleString("es-CL")} – App Prevención en Terreno`;
+      const generado = `Generado el ${new Date().toLocaleString("es-CL")} – Atlas – Prevención en Terreno`;
       hojas.forEach((h, i) => {
         h.drawText(limpiar(generado), { x: M, y: 20, size: 7, font: fN, color: GRIS });
         const txt = `Página ${i + 1} de ${hojas.length}`;
@@ -4004,7 +4005,7 @@
       }
 
       const hojas = doc.getPages();
-      const pie = limpiar("Información entregada conforme al Artículo 15 del D.S. N° 44 (2024). Generado con la app Prevención en Terreno.");
+      const pie = limpiar("Información entregada conforme al Artículo 15 del D.S. N° 44 (2024). Generado con Atlas – Prevención en Terreno.");
       hojas.forEach((h, i) => {
         h.drawText(pie, { x: M, y: 20, size: 6.5, font: fN, color: GRIS });
         const t = `Página ${i + 1} de ${hojas.length}`;
@@ -4084,7 +4085,7 @@
     // Documentos que se firman en el momento, delante de quien registra (el informe reutiliza firmas: no va)
     const FIRMA_PRESENCIAL = ["charla", "irl", "check", "epp", "consentimiento", "documento", "accidente", "relevo"];
     // La versión es la de ESTA página (no la de las copias guardadas, que pueden convivir). Cambiarla junto con VERSION en sw.js.
-    const VERSION_APP = "2026-11-29a";
+    const VERSION_APP = "2026-11-30a";
     const versionApp = async () => VERSION_APP;
     // Estampa el folio al pie de cada página y cambia pdf.bytes por la versión sellada.
     // Si no puede poner folio y huella, avisa y LANZA error: nunca se guarda un documento sin ellos.
@@ -4097,7 +4098,7 @@
         const linea2 = textoPDF([FIRMA_PRESENCIAL.includes(tipo) ? "Firma electrónica simple (Ley 19.799) trazada en pantalla, en forma presencial ante quien registra" : "",
           `Formato ${PAQ.actualizado ? fechaCLde(PAQ.actualizado) : "base"}`, `App ${await versionApp() || "—"}`].filter(Boolean).join(" · "));
         for (const pag of d.getPages()) {
-          pag.drawText(textoPDF(`Folio ${folio}${pdf.corrige ? ` · corrige y reemplaza al folio ${pdf.corrige}` : ""} · verificable en la app Prevención en Terreno (Historial > Verificar documento)`), { x: 36, y: 11, size: 6, font: f, color: rgb(0.45, 0.48, 0.55) });
+          pag.drawText(textoPDF(`Folio ${folio}${pdf.corrige ? ` · corrige y reemplaza al folio ${pdf.corrige}` : ""} · verificable en la app Atlas – Prevención en Terreno (Historial > Verificar documento)`), { x: 36, y: 11, size: 6, font: f, color: rgb(0.45, 0.48, 0.55) });
           pag.drawText(linea2, { x: 36, y: 4, size: 5.5, font: f, color: rgb(0.45, 0.48, 0.55) });
         }
         d.setKeywords(["prevencion-terreno", "folio:" + folio]);
@@ -4225,7 +4226,7 @@
         if (igual) caja.innerHTML = `<span class="verde">✅ Documento original, sin modificaciones.</span>${ficha(igual)}`;
         else if (delFolio) caja.innerHTML = `<span class="rojo">⚠️ El folio existe en este equipo, pero el archivo NO es idéntico al original.</span> Pudo ser editado, o guardado de nuevo con otro programa. Compáralo con el original del historial.${ficha(delFolio)}`;
         else if (folio) caja.innerHTML = `<span class="rojo">❓ Tiene el folio ${html(folio)}, pero ese documento no está en este equipo.</span> Verifícalo en el equipo donde se generó (o restaura su respaldo).`;
-        else caja.innerHTML = `<span class="rojo">❌ Este PDF no tiene folio de la app.</span> No fue generado con Prevención en Terreno, o es anterior a los folios.`;
+        else caja.innerHTML = `<span class="rojo">❌ Este PDF no tiene folio de la app.</span> No fue generado con Atlas – Prevención en Terreno, o es anterior a los folios.`;
       } catch (e) { caja.textContent = "No se pudo revisar el archivo: " + e.message; }
     }
 
@@ -4826,7 +4827,7 @@
       }
 
       const hojas = doc.getPages();
-      const pie = limpiar(`Check list ${r.nombre} · ${r.fechaCL} · Generado con la app Prevención en Terreno`);
+      const pie = limpiar(`Check list ${r.nombre} · ${r.fechaCL} · Generado con Atlas – Prevención en Terreno`);
       hojas.forEach((h, i) => {
         h.drawText(pie, { x: M, y: 20, size: 6.5, font: fN, color: GRIS });
         const t = `Página ${i + 1} de ${hojas.length}`;
@@ -5159,7 +5160,7 @@
       try {
         const lista = await leerBitacora(), malo = await revisarBitacora(lista);
         const c = await nuevoPDFSimple("BITÁCORA DE AUDITORÍA DE REGISTROS", `${LINEA_EMPLEADOR || EMPRESA.nombre || ""} · Emitida el ${new Date().toLocaleString("es-CL")}`);
-        c.parrafo(`Eventos registrados por la aplicación Prevención en Terreno en este equipo: generación, corrección y borrado de documentos, respaldos, restauraciones y traspasos. Cada evento incluye la huella del anterior (cadena SHA-256). Estado: ${!lista.length ? "sin eventos" : malo ? "ALTERADA a partir del evento N° " + malo : "íntegra"} (${lista.length} eventos).`, { tam: 9 });
+        c.parrafo(`Eventos registrados por la aplicación Atlas – Prevención en Terreno en este equipo: generación, corrección y borrado de documentos, respaldos, restauraciones y traspasos. Cada evento incluye la huella del anterior (cadena SHA-256). Estado: ${!lista.length ? "sin eventos" : malo ? "ALTERADA a partir del evento N° " + malo : "íntegra"} (${lista.length} eventos).`, { tam: 9 });
         c.titulo("Eventos");
         lista.forEach((e, i) => c.parrafo(`${i + 1}. ${new Date(e.t).toLocaleString("es-CL")} · ${e.ev}${textoEvento(e) ? " · " + textoEvento(e) : ""} · h:${e.h.slice(0, 12)}`, { tam: 8 }));
         c.pie();
@@ -5356,7 +5357,7 @@
       };
       c.pie = () => {
         const pags = doc.getPages();
-        pags.forEach((p, i) => { const t = textoPDF(`Página ${i + 1} de ${pags.length} · ${EMPRESA.nombre || ""} · Generado con Prevención en Terreno`); p.drawText(t, { x: (A - fN.widthOfTextAtSize(t, 7)) / 2, y: M - 18, size: 7, font: fN, color: c.GRIS }); });
+        pags.forEach((p, i) => { const t = textoPDF(`Página ${i + 1} de ${pags.length} · ${EMPRESA.nombre || ""} · Generado con Atlas – Prevención en Terreno`); p.drawText(t, { x: (A - fN.widthOfTextAtSize(t, 7)) / 2, y: M - 18, size: 7, font: fN, color: c.GRIS }); });
       };
       c.nueva();
       return c;
@@ -5365,7 +5366,7 @@
     async function crearPDF_RespaldoNormativo() {
       const c = await nuevoPDFSimple("RESPALDO NORMATIVO DE LOS REGISTROS ELECTRÓNICOS", `Anexo complementario · ${LINEA_EMPLEADOR || EMPRESA.nombre || ""} · Emitido el ${fechaCLde(hoyISO())}`);
       c.parrafo("Documento informativo: describe las normas y lo que hace la app; no certifica cumplimiento.", { f: c.fB, tam: 9 });
-      c.parrafo(`Este anexo resume las normas relacionadas con los registros de seguridad y salud en el trabajo de ${EMPRESA.nombre || "la empresa"} (charlas y ART, IRL, entregas de EPP, check list, hallazgos e informes) que la aplicación Prevención en Terreno confecciona, firma y guarda en formato electrónico, con firma electrónica simple trazada en pantalla.`);
+      c.parrafo(`Este anexo resume las normas relacionadas con los registros de seguridad y salud en el trabajo de ${EMPRESA.nombre || "la empresa"} (charlas y ART, IRL, entregas de EPP, check list, hallazgos e informes) que la aplicación Atlas – Prevención en Terreno confecciona, firma y guarda en formato electrónico, con firma electrónica simple trazada en pantalla.`);
       c.titulo("1. Marco normativo");
       for (const [n, t] of NORMAS_RESPALDO) { c.parrafo(n, { f: c.fB, tam: 9.5 }); c.parrafo(t, { sangria: 10, tam: 9 }); }
       c.titulo("2. Cómo se resguarda cada registro");
@@ -5391,7 +5392,7 @@
     }
 
     /* ----- Constancia de consentimiento (una vez por trabajador) ----- */
-    const textoConsentimiento = (p, empresa) => `Yo, ${p.nombre}, RUT ${p.rut}, declaro que acepto expresamente que los registros de seguridad y salud en el trabajo que me corresponda firmar con ${empresa} (charlas y ART, información de riesgos laborales (IRL), entregas de elementos de protección personal, check list y otros) se confeccionen, firmen y guarden en formato electrónico mediante la aplicación Prevención en Terreno, con firma electrónica simple trazada en pantalla (Ley N° 19.799), incluidas las fotografías que formen parte de esos registros. Se me informó que puedo pedir copia de cualquiera de estos documentos, que si no acepto los registros se harán en papel, y que puedo revocar esta aceptación por escrito. La firma se realiza en un equipo de la empresa o del prevencionista; no se usa mi teléfono personal.`;
+    const textoConsentimiento = (p, empresa) => `Yo, ${p.nombre}, RUT ${p.rut}, declaro que acepto expresamente que los registros de seguridad y salud en el trabajo que me corresponda firmar con ${empresa} (charlas y ART, información de riesgos laborales (IRL), entregas de elementos de protección personal, check list y otros) se confeccionen, firmen y guarden en formato electrónico mediante la aplicación Atlas – Prevención en Terreno, con firma electrónica simple trazada en pantalla (Ley N° 19.799), incluidas las fotografías que formen parte de esos registros. Se me informó que puedo pedir copia de cualquiera de estos documentos, que si no acepto los registros se harán en papel, y que puedo revocar esta aceptación por escrito. La firma se realiza en un equipo de la empresa o del prevencionista; no se usa mi teléfono personal.`;
     // Bases legales de la firma electrónica, breves y claras para la persona trabajadora (textos verificados en bcn.cl y dt.gob.cl; son los mismos del anexo "Respaldo normativo")
     const textoBasesLegales = [
       "Bases legales de la firma electrónica:",
@@ -6100,7 +6101,7 @@
           }
           y -= ALTO_FILA;
         }
-        const pie = `Página ${p + 1} de ${paginas} · Generado con Prevención en Terreno`;
+        const pie = `Página ${p + 1} de ${paginas} · Generado con Atlas – Prevención en Terreno`;
         texto(pag, pie, (A - fN.widthOfTextAtSize(textoPDF(pie), 7)) / 2, M - 10, 7, fN, GRIS);
       }
       return await doc.save();
@@ -8953,7 +8954,7 @@
       const lineas = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Prevencion en Terreno//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:Vencimientos de prevención"];
       for (const v of vencimientos.filter(v => estadoVen(v) !== "fuera" && /^\d{4}-\d{2}-\d{2}$/.test(v.vence || ""))) {
         const fin = isoD(new Date(fechaD(v.vence).getTime() + 86400000));
-        const detalle = [Array.isArray(v.clases) && v.clases.length ? "Clase " + v.clases.join(", ") : "", v.nota || "", "Prevención en Terreno"].filter(Boolean).join("\n");
+        const detalle = [Array.isArray(v.clases) && v.clases.length ? "Clase " + v.clases.join(", ") : "", v.nota || "", "Atlas – Prevención en Terreno"].filter(Boolean).join("\n");
         lineas.push("BEGIN:VEVENT", `UID:${v.id}@prevencion-terreno`, `DTSTAMP:${sello}`, `DTSTART;VALUE=DATE:${f(v.vence)}`, `DTEND;VALUE=DATE:${f(fin)}`,
           `SUMMARY:${icsTexto(`Vence: ${v.tipo} · ${v.quien}`)}`, `DESCRIPTION:${icsTexto(detalle)}`);
         for (const d of diasAviso(v)) lineas.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsTexto(`${v.tipo} de ${v.quien} vence en ${d} día(s)`)}`, `TRIGGER:-P${d}D`, "END:VALARM");
