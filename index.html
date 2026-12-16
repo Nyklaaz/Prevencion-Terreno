@@ -625,6 +625,13 @@
     .sol-rayos { stroke: var(--sol); stroke-width: 5; stroke-linecap: round; transform-origin: 80px 80px; animation: sol-giro 40s linear infinite; }
     @keyframes sol-giro { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .sol-rayos { animation: none; } }
+    .sol-faena { border: 2px solid var(--aviso, #8a97ad); border-radius: 18px; padding: 14px 12px; }
+    .av-nivel { margin: 10px 0 6px; padding: 9px; border-radius: 10px; font-weight: 700; background: var(--aviso, #56627a); color: var(--aviso-txt, #fff); }
+    .av-que, .av-paso { font-size: 13px; } .av-quien { font-size: 12px; opacity: .7; margin-top: 4px; } .av-paso { margin: 14px 0 6px; }
+    .av-link { display: block; padding: 11px; border: 1px solid currentColor; border-radius: 12px; font-size: 14px; color: inherit; text-decoration: none; }
+    .av-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .av-botones button { min-height: 44px; border: 2px solid transparent; border-radius: 10px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+    .av-botones button[aria-pressed="true"] { border-color: currentColor; box-shadow: 0 0 0 2px var(--aviso); }
     .sol-temp { font-size: 30px; font-weight: 700; } .sol-msg { font-weight: 700; } .sol-det { font-size: 12px; opacity: .7; margin-top: 4px; }
   </style>
   <style id="atlas">
@@ -710,6 +717,14 @@
           <text x="80" y="66" text-anchor="middle" font-size="11">UV máx.</text><text id="solUV" x="80" y="100" text-anchor="middle" font-size="36" font-weight="700"></text>
         </svg>
         <div id="solTemp" class="sol-temp"></div><div id="solMsg" class="sol-msg"></div><div id="solDet" class="sol-det"></div>
+        <div id="avNivel" class="av-nivel" role="status"></div><div id="avQue" class="av-que"></div><div id="avQuien" class="av-quien"></div>
+        <p class="av-paso">1. Mira el aviso oficial (con internet)</p>
+        <a class="av-link" href="https://www.meteochile.gob.cl/PortalDMC-web/index.xhtml" target="_blank" rel="noopener">Abrir MeteoChile ↗</a>
+        <p class="av-paso">2. Marca lo que rige hoy en tu zona</p>
+        <div class="av-botones">
+          <button type="button" data-aviso="0" style="background:#1d7a46;color:#fff">Sin aviso</button><button type="button" data-aviso="1" style="background:#ffd21f;color:#111">Aviso</button>
+          <button type="button" data-aviso="2" style="background:#ff7a0d;color:#111">Alerta</button><button type="button" data-aviso="3" style="background:#e10600;color:#fff">Alarma</button>
+        </div>
       </div>
       <p class="empresa-activa" id="empresaActiva"></p>
       <p class="mensaje" id="cfgAviso" style="display:none"></p>
@@ -13336,11 +13351,41 @@
       } catch {} finally { pidiendo = false; }
     }
 
+    /* Aviso de calor de la DMC: lo marca una persona cada día (MeteoChile no lo entrega a la app).
+       Cada marca queda en el teléfono con quién y a qué hora. */
+    const NIVELES = [["Sin aviso de calor", "#1d7a46", "#fff", "Hidratación y bloqueador como siempre."],
+      ["AVISO por altas temperaturas", "#ffd21f", "#111", "Informar al equipo. Agua y sombra disponibles."],
+      ["ALERTA por altas temperaturas", "#ff7a0d", "#111", "Pausas a la sombra. Mover lo pesado a la mañana."],
+      ["ALARMA por altas temperaturas", "#e10600", "#fff", "Evaluar la faena antes de continuar."]];
+    const registro = () => { try { const x = JSON.parse(localStorage.getItem("apr_aviso_calor")); return Array.isArray(x) ? x : []; } catch { return []; } };
+    function quienSoy() {
+      try { return String(infContrato.experto || leerGuardado("pt_responsables", {}).prevencionista || "").trim(); } catch { return ""; }
+    }
+    function pintarAviso(caja) {
+      const m = registro().filter(x => x.dia === hoyISO()).pop(), n = m ? NIVELES[m.nivel] : null;
+      if (n) { caja.style.setProperty("--aviso", n[1]); caja.style.setProperty("--aviso-txt", n[2]); }
+      else { caja.style.removeProperty("--aviso"); caja.style.removeProperty("--aviso-txt"); }
+      q("avNivel").textContent = n ? n[0] : "Aviso de calor sin revisar hoy";
+      q("avQue").textContent = n ? n[3] : "Revisa MeteoChile antes de salir a terreno.";
+      q("avQuien").textContent = m ? "Revisado" + (m.por ? " por " + m.por : "") + " · hoy " + m.hora + " · fuente: MeteoChile" : "";
+      caja.querySelectorAll("[data-aviso]").forEach(b => b.setAttribute("aria-pressed", String(!!m && +b.dataset.aviso === m.nivel)));
+    }
+    q("solFaena").addEventListener("click", e => {
+      const b = e.target.closest("[data-aviso]");
+      if (!b) return;
+      const marca = { dia: hoyISO(), hora: horaTxt(Date.now()), nivel: +b.dataset.aviso, por: quienSoy() };
+      try { localStorage.setItem("apr_aviso_calor", JSON.stringify(registro().concat(marca).slice(-400))); }
+      catch { q("avQuien").textContent = "No se pudo guardar: el teléfono está sin espacio."; return; }
+      pintar();
+    });
+
     function pintar() {
       const caja = q("solFaena"), geo = obraGeo();
       if (!caja) return;
-      if (!geo) { caja.style.display = "none"; return; }
       caja.style.display = "";
+      pintarAviso(caja);
+      caja.querySelector("svg").style.display = geo ? "" : "none";
+      if (!geo) { q("solTemp").textContent = q("solDet").textContent = ""; q("solMsg").textContent = "Pon la ubicación de la obra en Ajustes para ver UV y temperatura"; return; }
       const ahora = Date.now(), r = uvEstimado(hoyISO(), geo.lat, geo.lon, geo.alt), n = nivelUV(r.max);
       q("solUV").textContent = Math.round(r.max);
       const c = leer();
