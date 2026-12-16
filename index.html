@@ -33,7 +33,7 @@
   <meta name="theme-color" content="#0b1220">
   <script>try { if (localStorage.getItem("apr_tema") !== "claro") document.documentElement.setAttribute("data-tema", "oscuro"); } catch (e) {}</script>
   <!-- Seguridad: la app solo carga sus propios archivos (ninguno de internet) y no puede enviar datos a otros sitios -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.met.no https://www.googleapis.com https://oauth2.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <meta name="referrer" content="no-referrer">
   <link rel="apple-touch-icon" href="apr-icono-192.png">
   <meta name="apple-mobile-web-app-title" content="APR">
@@ -618,6 +618,15 @@
     #splashApr.fuera { opacity: 0; pointer-events: none; }
     @media (prefers-reduced-motion: reduce) { #splashApr { transition: none; } }
   </style>
+  <style id="sol">
+    .sol-faena { text-align: center; margin: 0 0 14px; --sol: #9aa8c4; --sol-txt: #05080f; }
+    .sol-faena svg { display: block; margin: 0 auto; }
+    .sol-halo { fill: var(--sol); opacity: .16; } .sol-disco { fill: var(--sol); } .sol-faena text { fill: var(--sol-txt); }
+    .sol-rayos { stroke: var(--sol); stroke-width: 5; stroke-linecap: round; transform-origin: 80px 80px; animation: sol-giro 40s linear infinite; }
+    @keyframes sol-giro { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .sol-rayos { animation: none; } }
+    .sol-temp { font-size: 30px; font-weight: 700; } .sol-msg { font-weight: 700; } .sol-det { font-size: 12px; opacity: .7; margin-top: 4px; }
+  </style>
   <style id="atlas">
     .at-titular { display: none; }
     @media screen {
@@ -692,6 +701,13 @@
         <div class="dia-obra" id="diaObra"></div>
         <div class="dia-saludo" id="diaSaludo"></div>
         <button type="button" class="dia-uv" id="diaUV" onclick="irAjusteId('obraLat')"></button><button type="button" class="dia-nube ok" id="diaNube" style="display:none" onclick="tocarNube()"></button>
+      </div>
+      <div class="sol-faena" id="solFaena" style="display:none">
+        <svg viewBox="0 0 160 160" width="140" height="140" aria-hidden="true">
+          <circle class="sol-halo" cx="80" cy="80" r="76"/><g class="sol-rayos"><line x1="80" y1="22" x2="80" y2="8" transform="rotate(0 80 80)"/><line x1="80" y1="22" x2="80" y2="8" transform="rotate(30 80 80)"/><line x1="80" y1="22" x2="80" y2="8" transform="rotate(60 80 80)"/><line x1="80" y1="22" x2="80" y2="8" transform="rotate(90 80 80)"/><line x1="80" y1="22" x2="80" y2="8" transform="rotate(120 80 80)"/><line x1="80" y1="22" x2="80" y2="8" transform="rotate(150 80 80)"/><line x1="80" y1="22" x2="80" y2="8" transform="rotate(180 80 80)"/><line x1="80" y1="22" x2="80" y2="8" transform="rotate(210 80 80)"/><line x1="80" y1="22" x2="80" y2="8" transform="rotate(240 80 80)"/><line x1="80" y1="22" x2="80" y2="8" transform="rotate(270 80 80)"/><line x1="80" y1="22" x2="80" y2="8" transform="rotate(300 80 80)"/><line x1="80" y1="22" x2="80" y2="8" transform="rotate(330 80 80)"/></g><circle class="sol-disco" cx="80" cy="80" r="46"/>
+          <text x="80" y="66" text-anchor="middle" font-size="11">UV máx.</text><text id="solUV" x="80" y="100" text-anchor="middle" font-size="36" font-weight="700"></text>
+        </svg>
+        <div id="solTemp" class="sol-temp"></div><div id="solMsg" class="sol-msg"></div><div id="solDet" class="sol-det"></div>
       </div>
       <p class="empresa-activa" id="empresaActiva"></p>
       <p class="mensaje" id="cfgAviso" style="display:none"></p>
@@ -2923,7 +2939,7 @@
       if (id === "hallazgos") iniciarHallazgos();
       if (id === "vencimientos") iniciarVencimientos();
       if (id === "epp") iniciarEPP();
-      if (id === "menu") { avisoProgramaMenu(); avisoRespaldoMenu(); avisoEPPSemanal(); pintarDrive(); renovarDriveSilencioso(); pintarBotonEmergencia(); pintarAvisoPlazoMenu(); pintarMiDia(); }
+      if (id === "menu") { avisoProgramaMenu(); avisoRespaldoMenu(); avisoEPPSemanal(); pintarDrive(); renovarDriveSilencioso(); pintarBotonEmergencia(); pintarAvisoPlazoMenu(); pintarMiDia(); window.pintarSolFaena?.(); }
       if (id === "ajustes") document.getElementById("temaOscuro").checked = document.documentElement.getAttribute("data-tema") === "oscuro";
       if (id === "acerca") pintarAcerca();
       if (id === "historial" && !document.getElementById("expMes").value) document.getElementById("expMes").value = new Date().toLocaleDateString("sv-SE").slice(0, 7);
@@ -13220,6 +13236,64 @@
     }
 
     avisoProgramaMenu();
+  </script>
+  <script>
+  /* Sol de la faena: UV máximo (cálculo propio, sin internet) y temperatura del pronóstico bajado en la mañana.
+     Fuente: MET Norway (api.met.no), datos CC BY 4.0. Se envían solo las coordenadas de la obra, con 2 decimales (~1 km). */
+  (function () {
+    const CLAVE = "apr_clima", TRES_HORAS = 3 * 3600000;   // MET pide no repetir la consulta antes de 3 h
+    const TRAMOS = [[10, "#8fd3ff", "#05243d", "Frío: abrigarse en capas"], [20, "#ffe27a", "#3a2c00", "Templado: bloqueador igual"],
+      [28, "#ffb020", "#2b1700", "Calor: hidratación frecuente"], [34, "#ff6b0d", "#220c00", "Mucho calor: pausas a la sombra"], [99, "#e10600", "#ffffff", "Calor extremo: evaluar la faena"]];
+    const q = id => document.getElementById(id);
+    const leer = () => { try { return JSON.parse(localStorage.getItem(CLAVE)) || null; } catch { return null; } };
+    const punto = g => g.lat.toFixed(2) + "," + g.lon.toFixed(2);
+    const horaTxt = ms => new Date(ms).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false });
+    let pidiendo = false, ultimoIntento = 0;
+
+    async function bajar(geo) {
+      const c = leer(), ahora = Date.now();
+      if (pidiendo || !navigator.onLine || ahora - ultimoIntento < 600000) return;
+      if (c && c.punto === punto(geo) && ahora - c.bajado < TRES_HORAS) return;
+      pidiendo = true; ultimoIntento = ahora;
+      try {
+        const r = await fetch("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=" + geo.lat.toFixed(2) + "&lon=" + geo.lon.toFixed(2) + "&altitude=" + Math.round(geo.alt));
+        if (!r.ok) return;
+        const serie = (await r.json()).properties.timeseries.slice(0, 48)
+          .map(x => [Date.parse(x.time), x.data.instant.details.air_temperature]).filter(x => isFinite(x[0]) && typeof x[1] === "number");
+        if (!serie.length) return;
+        // Se conservan las horas anteriores del mismo punto para no perder la mañana al actualizar
+        const antes = c && c.punto === punto(geo) ? c.horas.filter(x => x[0] < serie[0][0] && ahora - x[0] < 86400000) : [];
+        localStorage.setItem(CLAVE, JSON.stringify({ punto: punto(geo), bajado: ahora, horas: antes.concat(serie) }));
+        pintar();
+      } catch {} finally { pidiendo = false; }
+    }
+
+    function pintar() {
+      const caja = q("solFaena"), geo = obraGeo();
+      if (!caja) return;
+      if (!geo) { caja.style.display = "none"; return; }
+      caja.style.display = "";
+      const ahora = Date.now(), r = uvEstimado(hoyISO(), geo.lat, geo.lon, geo.alt), n = nivelUV(r.max);
+      q("solUV").textContent = Math.round(r.max);
+      const c = leer();
+      // La hora guardada más cercana (hasta 90 min de diferencia)
+      const h = c && c.punto === punto(geo) ? c.horas.reduce((m, x) => !m || Math.abs(x[0] - ahora) < Math.abs(m[0] - ahora) ? x : m, null) : null;
+      const vale = h && Math.abs(h[0] - ahora) <= 5400000;
+      const tramo = vale ? TRAMOS.find(x => h[1] < x[0]) : null;
+      caja.style.setProperty("--sol", tramo ? tramo[1] : "#9aa8c4");
+      caja.style.setProperty("--sol-txt", tramo ? tramo[2] : "#05080f");
+      q("solTemp").textContent = vale ? Math.round(h[1]) + " °C" : "-- °C";
+      q("solMsg").textContent = tramo ? tramo[3] : "Sin temperatura: abre la app con internet en la mañana";
+      q("solDet").textContent = "UV " + n.nombre + " hacia las " + r.horaMax + " (estimado)" + (vale ? " · Pronóstico MET Norway, bajado " + horaTxt(c.bajado) : "");
+    }
+
+    function revisar() { const geo = obraGeo(); pintar(); if (geo) bajar(geo); }
+    window.pintarSolFaena = revisar;
+    window.addEventListener("online", () => { ultimoIntento = 0; revisar(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) revisar(); });
+    setInterval(revisar, 600000);
+    revisar();
+  })();
   </script>
 </body>
 </html>
