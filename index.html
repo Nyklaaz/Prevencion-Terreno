@@ -31,7 +31,7 @@
   <!-- App instalable: nombre, ícono y colores al agregarla a la pantalla de inicio -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0b1220">
-  <script>try { if (localStorage.getItem("apr_tema") === "oscuro") document.documentElement.setAttribute("data-tema", "oscuro"); } catch (e) {}</script>
+  <script>try { if (localStorage.getItem("apr_tema") !== "claro") document.documentElement.setAttribute("data-tema", "oscuro"); } catch (e) {}</script>
   <!-- Seguridad: la app solo carga sus propios archivos (ninguno de internet) y no puede enviar datos a otros sitios -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <meta name="referrer" content="no-referrer">
@@ -618,6 +618,36 @@
     #splashApr.fuera { opacity: 0; pointer-events: none; }
     @media (prefers-reduced-motion: reduce) { #splashApr { transition: none; } }
   </style>
+  <style id="atlas">
+    .at-titular { display: none; }
+    @media screen {
+    html[data-tema="oscuro"] { --fondo:#04070b; --oscuro:#eef2fa; --borde:rgba(255,255,255,.09); --suave:rgba(63,208,230,.12); --principal:#3fd0e6; --azul:#3d8bff; --azul-osc:#8ea2b6; }
+    html[data-tema="oscuro"] body { background: radial-gradient(120% 60% at 85% 0%, #0c1a2b 0%, #04070b 60%) fixed #04070b; color:#eef2fa; }
+    html[data-tema="oscuro"] header { background: rgba(4,7,11,.88); box-shadow:none; border-bottom:1px solid rgba(255,255,255,.06); backdrop-filter:blur(10px); }
+    html[data-tema="oscuro"] #menu .at-titular { display:block; margin:8px 4px 22px; }
+    html[data-tema="oscuro"] .at-ceja { font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:#8ea2b6; margin:0 0 10px; }
+    html[data-tema="oscuro"] .at-titular h2 { font-size:30px; line-height:1.15; margin:0; color:#eef2fa; letter-spacing:-.01em; }
+    html[data-tema="oscuro"] .at-titular h2 em { font-style:normal; background:linear-gradient(90deg,#c8f4fb,#6fb6ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    html[data-tema="oscuro"] .at-texto { color:#9aa8c4; font-size:15px; line-height:1.5; margin:12px 0 18px; }
+    html[data-tema="oscuro"] .at-titular button { display:block; font:inherit; font-weight:600; font-size:15px; border-radius:12px; padding:15px 24px; margin-bottom:10px; cursor:pointer; }
+    html[data-tema="oscuro"] .at-b1 { border:0; background:linear-gradient(180deg,#6fe0f0,#2fb8d6); color:#04121a; box-shadow:0 10px 30px -8px rgba(63,208,230,.55); }
+    html[data-tema="oscuro"] .at-b2 { border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.05); color:#eef2fa; }
+    html[data-tema="oscuro"] .dia-hero, html[data-tema="oscuro"] .tarjeta, html[data-tema="oscuro"] .menu-btn, html[data-tema="oscuro"] .tile, html[data-tema="oscuro"] .pend, html[data-tema="oscuro"] .registro, html[data-tema="oscuro"] details.exportar, html[data-tema="oscuro"] .cal-item, html[data-tema="oscuro"] .mz-fila {
+      background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.025)); border:1px solid rgba(255,255,255,.08); box-shadow:0 14px 34px -18px rgba(0,0,0,.8); color:#eef2fa; border-radius:16px; }
+    html[data-tema="oscuro"] .pend { border-left:3px solid #3fd0e6; } html[data-tema="oscuro"] .pend.rojo { border-left-color:#ff4d5e; }
+    html[data-tema="oscuro"] .tile .ico, html[data-tema="oscuro"] .menu-ico, html[data-tema="oscuro"] .menu-btn[onclick] .menu-ico, html[data-tema="oscuro"] .tile.t-negro .ico, html[data-tema="oscuro"] .tile.t-cielo .ico {
+      background:rgba(63,208,230,.12); color:#7fe3f2; border:1px solid rgba(63,208,230,.25); box-shadow:none; }
+    html[data-tema="oscuro"] .tile.t-rojo { background:linear-gradient(180deg,rgba(255,77,94,.22),rgba(255,77,94,.08)); border-color:rgba(255,77,94,.4); }
+    html[data-tema="oscuro"] .tile.t-rojo .ico { background:rgba(255,77,94,.2); color:#ffd0d5; border-color:rgba(255,77,94,.4); }
+    html[data-tema="oscuro"] .seccion-t, html[data-tema="oscuro"] .tarjeta h2 { color:#8ea2b6; }
+    html[data-tema="oscuro"] .menu-flecha { color:#8ea2b6; }
+    html[data-tema="oscuro"] #barraInf { left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom)); max-width:656px; margin:0 auto; padding-bottom:0; border:1px solid rgba(255,255,255,.1); border-radius:22px; background:rgba(14,21,38,.86); backdrop-filter:blur(14px); box-shadow:0 18px 40px -12px rgba(0,0,0,.8); }
+    html[data-tema="oscuro"] #barraInf .tabs { padding:5px; gap:4px; }
+    html[data-tema="oscuro"] #barraInf button { min-height:56px; border-radius:16px; color:#8ea2b6; box-shadow:none; }
+    html[data-tema="oscuro"] #barraInf button[aria-current="page"] { color:#eef2fa; background:rgba(63,208,230,.12); box-shadow:inset 0 0 0 1px rgba(63,208,230,.3); }
+    html[data-tema="oscuro"] main { padding-bottom:110px; }
+    }
+  </style>
 </head>
 
 <body>
@@ -648,6 +678,13 @@
         <p>Herramienta para prevencionistas: charla diaria y ART, IRL (DS 44), check list e informe mensual, sin papel y sin internet.</p>
         <p><b>Para empezar</b>, carga los datos de tu empresa y tus formatos.</p>
         <button class="btn btn-principal" onclick="mostrar('empresa')">Configurar mi empresa</button>
+      </div>
+      <div class="at-titular">
+        <p class="at-ceja">Prevención en terreno · DS 44</p>
+        <h2>Registra en terreno.<br><em>Expando ordena el resto.</em></h2>
+        <p class="at-texto">Charla, ART, EPP e inducciones con firma, desde el teléfono.</p>
+        <button type="button" class="at-b1" onclick="mostrar('charla')">+ Charla del día</button>
+        <button type="button" class="at-b2" onclick="mostrar('historial')">Ver registros</button>
       </div>
       <div class="dia-hero">
         <button type="button" class="sos" id="emerBoton" onclick="abrirEmergencia()" aria-label="Emergencia">SOS<small id="emerBotonTxt"></small></button>
